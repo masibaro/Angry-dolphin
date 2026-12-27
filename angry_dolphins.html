@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>앵그리 돌핀 - Angry Dolphins</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%232563eb'/%3E%3Cellipse cx='34' cy='36' rx='18' ry='11' fill='%23f0f9ff'/%3E%3Cpath d='M28 24 C30 14,39 14,37 25' fill='%231e3a8a'/%3E%3Ccircle cx='44' cy='31' r='3' fill='%230f172a'/%3E%3C/svg%3E" />
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
@@ -22,6 +22,7 @@
       background: #0c7bb3;
       font-family: 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR', system-ui, -apple-system, sans-serif;
     }
+    .hidden { display: none !important; }
     #game-wrap {
       position: relative;
       width: 100vw;
@@ -119,11 +120,18 @@
     .animate-pop { animation: popIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
     .animate-float { animation: floatSlow 2.8s ease-in-out infinite; }
     .tabular-nums { font-variant-numeric: tabular-nums; }
+    button:focus-visible { outline: 3px solid #f59e0b; outline-offset: 3px; }
+    .reduce-motion *, .reduce-motion *::before, .reduce-motion *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
   </style>
 </head>
 <body>
   <div id="game-wrap">
-    <canvas id="game-canvas"></canvas>
+    <canvas id="game-canvas" role="img" aria-label="돌핀을 새총으로 발사해 연습용 표적과 구조물을 쓰러뜨리는 물리 퍼즐"></canvas>
 
     <!-- Top HUD -->
     <div id="hud" class="pointer-events-none fixed top-0 left-0 right-0 p-2 sm:p-3.5 flex items-start justify-between gap-2 z-20">
@@ -139,6 +147,7 @@
           <div id="hud-loop-badge" class="hidden rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-black bg-amber-400 text-amber-950 border border-amber-200 shadow whitespace-nowrap">
             루프 2
           </div>
+          <div id="hud-practice" class="hidden rounded-full px-2.5 py-1 text-[11px] font-black bg-cyan-100 text-cyan-900 border border-cyan-300">연습 모드</div>
           <div id="hud-enemies" class="hud-pill rounded-2xl px-2.5 py-1.5 flex items-center gap-1.5 text-xs sm:text-sm font-extrabold" title="남은 적">
             <span class="inline-block w-3 h-3 rounded-full bg-amber-400 border-2 border-amber-700"></span>
             <span id="hud-enemy-count" class="tabular-nums">2</span>
@@ -152,11 +161,13 @@
             <span id="ability-dot" class="w-2.5 h-2.5 rounded-full shrink-0"></span>
             <span id="ability-text" class="truncate max-w-[200px] sm:max-w-none">돌고래</span>
           </div>
+          <button id="btn-ability" class="hidden hud-btn rounded-full px-2.5 py-1 text-[11px] font-black text-sky-800" aria-label="돌고래 특수 능력 사용">능력 사용</button>
           <button id="btn-upgrades-view" class="hidden hud-btn rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-extrabold text-amber-700 flex items-center gap-1" title="적용된 업그레이드 보기">
             <span>⚡ 강화</span>
             <span id="hud-upgrade-count" class="tabular-nums">0</span>
           </button>
         </div>
+        <button id="btn-title-lab" class="ghost-btn w-full rounded-2xl py-2 mt-2 text-xs sm:text-sm font-bold">무제한 탄도 실험실</button>
       </div>
 
       <!-- Right: Score & Controls -->
@@ -184,6 +195,8 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/>
           </svg>
         </button>
+        <button id="btn-help" class="hud-btn rounded-2xl p-2 text-sm font-black" title="조작법과 물리 실험실" aria-label="도움말">?</button>
+        <button id="btn-settings" class="hud-btn rounded-2xl p-2 text-sm font-black" title="접근성 설정" aria-label="접근성 설정">⚙</button>
       </div>
     </div>
 
@@ -192,6 +205,7 @@
       <div id="hint-pill" class="hud-pill rounded-full px-4 py-1.5 text-xs sm:text-sm font-bold text-sky-900 text-center transition-opacity duration-500">
         돌고래를 뒤로 당겨 발사! · 비행 중 클릭/스페이스로 특수기술 사용
       </div>
+      <div id="physics-panel" class="hidden pointer-events-none fixed left-1/2 bottom-14 -translate-x-1/2 hud-pill rounded-2xl px-3 py-2 text-[11px] sm:text-xs font-bold text-center text-sky-950 shadow-lg" aria-live="off"></div>
       <button id="btn-next-turn" class="hidden pointer-events-auto hud-btn rounded-full px-4 py-1.5 text-xs sm:text-sm font-extrabold text-sky-800 flex items-center gap-1.5">
         <span>다음 돌고래</span>
         <span>▸</span>
@@ -218,7 +232,7 @@
           </svg>
         </div>
         <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-sky-950 mb-1">앵그리 돌핀</h1>
-        <p class="text-xs sm:text-sm font-semibold text-sky-700 mb-3.5">10탄 언덕·굴림바위·해파리 점프·업그레이드·무한 루프!</p>
+        <p class="text-xs sm:text-sm font-semibold text-sky-700 mb-3.5">산호초를 지키는 돌핀 팀의 물리 퍼즐 모험! 표적은 실제 생물이 아닌 연습용 로봇이에요.</p>
 
         <div class="grid grid-cols-5 gap-1.5 mb-3.5 text-[10px] sm:text-xs font-bold text-sky-900">
           <div class="bg-white/80 rounded-xl py-1.5 px-1 border border-sky-100">
@@ -255,6 +269,57 @@
           </button>
         </div>
       </div>
+    </div>
+
+    <div id="guide-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-sky-950/45 backdrop-blur-sm">
+      <section class="modal-card rounded-3xl p-5 sm:p-7 max-w-xl w-full max-h-[90vh] overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+        <div class="flex items-center justify-between gap-3 mb-3">
+          <h2 id="guide-title" class="text-xl sm:text-2xl font-black text-sky-950">조작법 & 물리 실험실</h2>
+          <button id="btn-close-guide" class="ghost-btn rounded-xl px-3 py-2 text-xs font-extrabold">닫기</button>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-3 text-sm">
+          <div class="bg-white/85 rounded-2xl p-3 border border-sky-100">
+            <h3 class="font-black text-sky-900 mb-1">조작</h3>
+            <p class="font-semibold text-sky-800">돌핀을 반대 방향으로 당겼다 놓으면 발사돼요. 날아가는 동안 화면을 누르거나 스페이스바를 눌러 능력을 사용하세요. 드래그/마우스 휠로 화면을 이동할 수 있어요.</p>
+          </div>
+          <div class="bg-white/85 rounded-2xl p-3 border border-sky-100">
+            <h3 class="font-black text-sky-900 mb-1">탄도 실험</h3>
+            <p class="font-semibold text-sky-800">당기는 거리와 방향이 초기 속도와 각도를 바꿔요. 중력은 비행 중 경로를 아래로 휘게 하고, 루프의 해풍은 수평 이동에 영향을 줍니다. 조준 중 속도·각도·예상 사거리를 비교해 보세요.</p>
+          </div>
+          <div class="bg-white/85 rounded-2xl p-3 border border-sky-100">
+            <h3 class="font-black text-sky-900 mb-1">재료와 충돌</h3>
+            <p class="font-semibold text-sky-800">얼음은 약하고 가벼우며, 유목은 중간, 산호석은 단단하고 무거워요. 빠르게 부딪히거나 구조물의 받침을 무너뜨리면 연쇄 붕괴를 만들 수 있어요.</p>
+          </div>
+          <div class="bg-white/85 rounded-2xl p-3 border border-sky-100">
+            <h3 class="font-black text-sky-900 mb-1">바다 지키기</h3>
+            <p class="font-semibold text-sky-800">복어와 게 표적은 생물이 아니라 안전한 연습용 장난감 로봇이에요. 진짜 바다 생물과 산호는 소중히 지켜 주세요!</p>
+          </div>
+        </div>
+        <p id="guide-stage-tip" class="mt-3 rounded-2xl bg-cyan-50 border border-cyan-200 p-3 text-sm font-bold text-cyan-950"></p>
+        <button id="btn-guide-lab" class="primary-btn w-full rounded-2xl py-3 mt-3 font-black">현재 단계 무제한 실험하기</button>
+      </section>
+    </div>
+
+    <div id="settings-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-sky-950/45 backdrop-blur-sm">
+      <section class="modal-card rounded-3xl p-5 sm:p-7 max-w-md w-full" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="flex items-center justify-between mb-4">
+          <h2 id="settings-title" class="text-xl font-black text-sky-950">접근성 설정</h2>
+          <button id="btn-close-settings" class="ghost-btn rounded-xl px-3 py-2 text-xs font-extrabold">닫기</button>
+        </div>
+        <label class="flex items-center justify-between gap-3 bg-white/85 rounded-2xl p-3 mb-2 font-bold text-sky-900">
+          <span>화면 흔들림 사용</span><input id="setting-shake" type="checkbox" class="w-5 h-5 accent-sky-600">
+        </label>
+        <label class="flex items-center justify-between gap-3 bg-white/85 rounded-2xl p-3 mb-2 font-bold text-sky-900">
+          <span>움직임 줄이기</span><input id="setting-motion" type="checkbox" class="w-5 h-5 accent-sky-600">
+        </label>
+        <label class="flex items-center justify-between gap-3 bg-white/85 rounded-2xl p-3 font-bold text-sky-900">
+          <span>효과음 사용</span><input id="setting-effects" type="checkbox" class="w-5 h-5 accent-sky-600">
+        </label>
+        <label class="flex items-center justify-between gap-3 bg-white/85 rounded-2xl p-3 mt-2 font-bold text-sky-900">
+          <span>잔잔한 배경음 사용</span><input id="setting-music" type="checkbox" class="w-5 h-5 accent-sky-600">
+        </label>
+        <p class="text-xs font-semibold text-sky-700 mt-3">키보드: 스페이스바 능력 사용 · R 현재 단계 다시 시작</p>
+      </section>
     </div>
 
     <!-- Stage Select Modal -->
@@ -308,6 +373,7 @@
             <div class="text-[11px] font-bold text-sky-700">이번 점수</div>
             <div id="result-score" class="text-xl font-black text-sky-950 tabular-nums">0</div>
           </div>
+          <div id="result-learning" class="bg-cyan-50 border border-cyan-200 rounded-2xl p-3 mb-4 text-left text-xs font-bold text-cyan-950"></div>
           <div class="w-px bg-sky-200"></div>
           <div>
             <div class="text-[11px] font-bold text-amber-700">최고 점수</div>
@@ -398,9 +464,9 @@
   const UPGRADE_POOL = [
     { id: 'power',  icon: '💥', name: '초강력 충격', desc: '모든 돌고래 파괴력 +22%', max: 10 },
     { id: 'sling',  icon: '🏹', name: '슈퍼 고무줄', desc: '발사 속도·사거리 +9%', max: 6 },
-    { id: 'size',   icon: '🐋', name: '자이언트 돌핀', desc: '돌고래 질량·크기 +12%', max: 5 },
+    { id: 'size',   icon: '🐋', name: '자이언트 돌핀', desc: '돌고래 크기 +8% · 질량 +14% / 레벨', max: 5 },
     { id: 'blast',  icon: '💣', name: '메가 폭발', desc: 'TNT·벨루가 폭발 범위/위력 +22%', max: 6 },
-    { id: 'turbo',  icon: '🌊', name: '터보 제트', desc: '제트 돌고래 속도·관통력 +24%', max: 5 },
+    { id: 'turbo',  icon: '🌊', name: '터보 제트', desc: '제트 대시 속도 +14% · 충격량 +24% / 레벨', max: 5 },
     { id: 'triple', icon: '✨', name: '분신 증식', desc: '트리플 돌고래 분신 +1마리 추가', max: 3 },
     { id: 'dive',   icon: '🚀', name: '어뢰 탄두', desc: '어뢰 돌고래 급강하 위력 +28%', max: 5 },
     { id: 'bonus',  icon: '👑', name: '황금 진주 축복', desc: '모든 점수·보너스 +25%', max: 8 },
@@ -414,9 +480,11 @@
     let ctx = null;
     let enabled = true;
     let lastCreakTime = 0;
+    let musicEnabled = false;
+    let musicTimer = null;
+    let musicNote = 0;
 
-    function ensure() {
-      if (!enabled) return null;
+    function getContext() {
       if (!ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return null;
@@ -424,6 +492,27 @@
       }
       if (ctx.state === 'suspended') ctx.resume().catch(() => {});
       return ctx;
+    }
+
+    function ensure() {
+      if (!enabled) return null;
+      return getContext();
+    }
+
+    function playMusicNote() {
+      if (!musicEnabled) return;
+      const c = getContext();
+      if (!c) return;
+      const notes = [523.25, 659.25, 783.99, 659.25, 587.33, 783.99, 659.25, 523.25];
+      const now = c.currentTime;
+      const osc = c.createOscillator(), gain = c.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(notes[musicNote++ % notes.length], now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.018, now + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.68);
+      osc.connect(gain); gain.connect(c.destination);
+      osc.start(now); osc.stop(now + 0.7);
     }
 
     function playNoise(duration, volume, filterFreq, type = 'lowpass', rampDown = true) {
@@ -449,7 +538,18 @@
 
     return {
       toggle: () => { enabled = !enabled; if (enabled) ensure(); return enabled; },
-      unlock: () => ensure(),
+      setEnabled(value) { enabled = !!value; },
+      setMusicEnabled(value) {
+        const nextEnabled = !!value;
+        if (nextEnabled === musicEnabled && (nextEnabled ? musicTimer !== null : musicTimer === null)) return;
+        musicEnabled = nextEnabled;
+        if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+        if (musicEnabled) {
+          playMusicNote();
+          musicTimer = setInterval(playMusicNote, 760);
+        }
+      },
+      unlock: () => { const c = getContext(); return enabled ? c : null; },
       creak(intensity = 0.5) {
         const c = ensure(); if (!c) return;
         const now = c.currentTime;
@@ -642,7 +742,11 @@
   const defaultSave = () => ({
     scores: {},
     stars: {},
+    loopScores: {},
+    loopStars: {},
     maxLoop: 1,
+    tutorialSeen: false,
+    settings: { reducedMotion: !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches), screenShake: true, effects: true, music: false },
     run: { stage: 0, loop: 1, upgrades: {} }
   });
   let saveData = defaultSave();
@@ -651,11 +755,20 @@
     if (raw) {
       const parsed = JSON.parse(raw);
       saveData = {
+        ...defaultSave(),
+        ...parsed,
         scores: parsed.scores || {},
         stars: parsed.stars || {},
+        loopScores: parsed.loopScores || {},
+        loopStars: parsed.loopStars || {},
+        settings: { ...defaultSave().settings, ...(parsed.settings || {}) },
         maxLoop: Math.max(1, parsed.maxLoop || 1),
         run: parsed.run || { stage: 0, loop: 1, upgrades: {} }
       };
+      for (let i = 0; i < 10; i++) {
+        if (saveData.loopScores[`1:${i}`] === undefined && saveData.scores[i] !== undefined) saveData.loopScores[`1:${i}`] = saveData.scores[i];
+        if (saveData.loopStars[`1:${i}`] === undefined && saveData.stars[i] !== undefined) saveData.loopStars[`1:${i}`] = saveData.stars[i];
+      }
     }
   } catch (e) {}
 
@@ -665,6 +778,13 @@
 
   let currentLoop = saveData.run.loop || 1;
   let upgrades = { ...(saveData.run.upgrades || {}) };
+  const gameSettings = saveData.settings;
+  let reducedMotion = !!gameSettings.reducedMotion;
+  let screenShakeEnabled = gameSettings.screenShake !== false;
+  let effectsEnabled = gameSettings.effects !== false;
+  let musicEnabled = !!gameSettings.music;
+  let physicsLabEnabled = false;
+  AudioFX.setEnabled(effectsEnabled);
 
   function upLvl(id) { return upgrades[id] || 0; }
   function totalUpgradeCount() {
@@ -675,7 +795,7 @@
   function getSizeMult() { return 1 + upLvl('size') * 0.08; }
   function getMassMult() { return 1 + upLvl('size') * 0.14; }
   function getBlastMult() { return 1 + upLvl('blast') * 0.22; }
-  function getScoreMult() { return (1 + upLvl('bonus') * 0.25) * (1 + (currentLoop - 1) * 0.5); }
+  function getScoreMult() { return (1 + upLvl('bonus') * 0.25) * Math.min(2.5, 1 + (currentLoop - 1) * 0.15); }
 
   // =========================================================================
   // 4. TERRAIN HEIGHTFIELD & CUSTOM 2D RIGID-BODY PHYSICS
@@ -757,7 +877,8 @@
       hasHit: false,
       trail: [],
       age: 0,
-      spinBoost: 0
+      spinBoost: 0,
+      impactFlash: 0
     };
   }
 
@@ -961,6 +1082,18 @@
     '연쇄 바위 대성채',
     '대왕 복어 신전'
   ];
+  const STAGE_TIPS = [
+    '첫 단계: 나무 받침과 TNT를 노려 한 번의 충돌로 구조물을 무너뜨려 보세요.',
+    '얼음은 약하고 가벼워요. 가느다란 얼음 기둥을 먼저 맞혀 보세요.',
+    '언덕 위 얼음 받침을 무너뜨리면 바위가 굴러가며 큰 충돌을 만들어요.',
+    '해파리의 노란 화살표 방향으로 튕겨요. 발사 각도와 반동을 비교해 보세요.',
+    '무거운 산호석은 직접 부수기보다 받침과 폭발물로 무너뜨리는 편이 유리해요.',
+    '골짜기의 간헐천은 돌핀을 위로 밀어 올려요. 바람과 상승 기류를 함께 관찰하세요.',
+    'TNT 연쇄 폭발은 주변에 힘을 전달해요. 폭발물 사이의 거리를 살펴보세요.',
+    '강철은 부서지지 않아요. 움직일 수 있는 약한 연결부와 바위에 집중하세요.',
+    '중앙 언덕의 양쪽 바위는 서로 다른 방향으로 굴러요. 어느 쪽을 먼저 열지 생각해 보세요.',
+    '마지막 신전: 표적보다 받침을 노리면 충돌과 붕괴를 연쇄시킬 수 있어요.'
+  ];
 
   function buildStage(index, loop = 1) {
     const blocks = [];
@@ -970,8 +1103,8 @@
     const geysers = [];
     const clams = [];
 
-    const hpScale = 1 + (loop - 1) * 0.22;
-    const enemyHpScale = 1 + (loop - 1) * 0.26;
+    const hpScale = 1 + Math.min(loop - 1, 6) * 0.12;
+    const enemyHpScale = 1 + Math.min(loop - 1, 6) * 0.14;
     const g = GROUND_Y;
 
     // Default flat beach terrain
@@ -1411,8 +1544,9 @@
       meta.dolphins.push(extras[i % extras.length]);
     }
     meta.name = STAGE_META_NAMES[index % TOTAL_STAGES];
-    meta.star3 = Math.round(meta.star3 * (1 + (loop - 1) * 0.4));
-    meta.star2 = Math.round(meta.star2 * (1 + (loop - 1) * 0.4));
+    const starScale = 1 + Math.min(loop - 1, 5) * 0.18;
+    meta.star3 = Math.round(meta.star3 * starScale);
+    meta.star2 = Math.round(meta.star2 * starScale);
     // Ocean headwind kicks in on Loop 2+!
     meta.windX = loop >= 2 ? -Math.min(180, 40 + (loop - 2) * 35 + (index % 3) * 18) : 0;
 
@@ -1434,6 +1568,8 @@
   const abilityBadge = document.getElementById('ability-badge');
   const abilityDot = document.getElementById('ability-dot');
   const abilityText = document.getElementById('ability-text');
+  const btnAbility = document.getElementById('btn-ability');
+  const physicsPanel = document.getElementById('physics-panel');
   const btnUpgradesView = document.getElementById('btn-upgrades-view');
   const hudUpgradeCount = document.getElementById('hud-upgrade-count');
   const hintPill = document.getElementById('hint-pill');
@@ -1450,6 +1586,37 @@
   const upgradeLoopBanner = document.getElementById('upgrade-loop-banner');
   const upgradeCards = document.getElementById('upgrade-cards');
   const resultOverlay = document.getElementById('result-overlay');
+  const guideOverlay = document.getElementById('guide-overlay');
+  const settingsOverlay = document.getElementById('settings-overlay');
+  const stageRecordKey = (loop, stage) => `${loop}:${stage}`;
+  const settingShake = document.getElementById('setting-shake');
+  const settingMotion = document.getElementById('setting-motion');
+  const settingEffects = document.getElementById('setting-effects');
+  const settingMusic = document.getElementById('setting-music');
+
+  function applySettings() {
+    document.documentElement.classList.toggle('reduce-motion', reducedMotion);
+    AudioFX.setEnabled(effectsEnabled);
+    settingShake.checked = screenShakeEnabled;
+    settingMotion.checked = reducedMotion;
+    settingEffects.checked = effectsEnabled;
+    settingMusic.checked = musicEnabled;
+    AudioFX.setMusicEnabled(musicEnabled);
+    document.getElementById('icon-sound-on').classList.toggle('hidden', !effectsEnabled);
+    document.getElementById('icon-sound-off').classList.toggle('hidden', effectsEnabled);
+  }
+
+  function openGuide() {
+    document.getElementById('guide-stage-tip').textContent = `이번 단계 힌트 · ${STAGE_TIPS[currentStage]}`;
+    guideOverlay.classList.remove('hidden');
+    document.getElementById('btn-close-guide').focus();
+  }
+
+  function closeGuide() {
+    guideOverlay.classList.add('hidden');
+    saveData.tutorialSeen = true;
+    persistSave();
+  }
 
   let viewW = 1280, viewH = 720, dpr = 1;
   let camX = 0, camZoom = 1, targetCamX = 0;
@@ -1463,8 +1630,10 @@
   let phase = 'title'; // 'title' | 'aim' | 'flying' | 'settle' | 'bonus' | 'won' | 'lost' | 'upgrade'
   let settleTimer = 0, postImpactTimer = 0, bonusTimer = 0, allDeadTimer = 0, flightElapsed = 0;
   let resultShown = false, firstShotDone = false;
+  let destroyedMaterials = {}, shotsUsed = 0;
   let lastGhostArc = [];
   let pendingNextLoop = false;
+  let practiceMode = false;
 
   let isDraggingSling = false, isPanning = false, panStartX = 0, panStartCamX = 0, activePointerId = null;
 
@@ -1513,6 +1682,7 @@
   // 7. FX & HUD
   // =========================================================================
   function spawnParticles(x, y, count, color, opts = {}) {
+    if (reducedMotion) count = Math.max(1, Math.round(count * 0.25));
     const speed = opts.speed || 220;
     const gravity = opts.gravity !== undefined ? opts.gravity : 480;
     const size = opts.size || 5;
@@ -1548,6 +1718,7 @@
     } else {
       hudLoopBadge.classList.add('hidden');
     }
+    document.getElementById('hud-practice').classList.toggle('hidden', !practiceMode);
     hudEnemyCount.textContent = String(enemies.filter(e => !e.dead).length);
     hudScore.textContent = score.toLocaleString('ko-KR');
 
@@ -1568,31 +1739,52 @@
       btnUpgradesView.classList.add('hidden');
     }
 
-    const active = flyingDolphins.find(d => d.isActiveDolphin && !d.dead && !d.abilityUsed && !d.hasHit);
+    const active = flyingDolphins.find(d => d.isActiveDolphin && !d.dead && !d.abilityUsed && (!d.hasHit || d.dolphinType === 'beluga'));
     const refType = active ? active.dolphinType : (loadedDolphin ? loadedDolphin.type : null);
     if (refType && phase !== 'title' && phase !== 'won' && phase !== 'lost' && phase !== 'upgrade') {
       const info = DOLPHIN_TYPES[refType];
       abilityDot.style.background = info.badge;
       let extraTxt = info.ability;
       if (refType === 'triple' && upLvl('triple') > 0) extraTxt = `클릭: ${3 + upLvl('triple')}마리 분신 발사!`;
-      abilityText.textContent = active ? `⚡ ${extraTxt}` : `${info.name} · ${extraTxt}`;
+      abilityText.textContent = active ? `⚡ 능력 사용 가능 · 클릭/스페이스` : `${info.name} · ${extraTxt}`;
       abilityBadge.style.opacity = '1';
     } else {
       abilityBadge.style.opacity = '0';
     }
+    btnAbility.classList.toggle('hidden', !active || (phase !== 'flying' && phase !== 'settle'));
 
     hintPill.style.opacity = (firstShotDone || phase === 'title') ? '0' : '1';
+    if (phase === 'aim' && loadedDolphin && isDraggingSling) {
+      const sling = getSlingPos();
+      const pullX = loadedDolphin.x - sling.x, pullY = loadedDolphin.y - sling.y;
+      const vx = -pullX * getLaunchMult(), vy = -pullY * getLaunchMult();
+      const speed = Math.hypot(vx, vy);
+      const angle = Math.atan2(-vy, vx) * 180 / Math.PI;
+      const flightTime = vy < 0 ? Math.min(4, -2 * vy / GRAVITY) : 0;
+      const wind = stageMeta ? stageMeta.windX || 0 : 0;
+      const range = Math.max(0, vx * flightTime + 0.5 * wind * flightTime * flightTime);
+      physicsPanel.textContent = `속도 ${Math.round(speed)} · 각도 ${Math.round(angle)}° · 예상 수평 이동 ${Math.round(range)} · 해풍 ${wind < 0 ? '←' : '→'} ${Math.abs(Math.round(wind))}`;
+      physicsPanel.classList.remove('hidden');
+    } else if (physicsLabEnabled && phase === 'aim') {
+      physicsPanel.textContent = `탄도 실험: 당기는 방향이 발사 각도, 거리가 초기 속도를 바꿔요. 중력 ${GRAVITY} · 해풍 ${Math.abs(Math.round(stageMeta ? stageMeta.windX || 0 : 0))}`;
+      physicsPanel.classList.remove('hidden');
+    } else {
+      physicsPanel.classList.add('hidden');
+    }
   }
 
   // =========================================================================
   // 8. STAGE LOADING, UPGRADES & TURN FLOW
   // =========================================================================
-  function loadStage(index, loop = currentLoop) {
+  function loadStage(index, loop = currentLoop, practice = false) {
+    practiceMode = practice;
     currentStage = Math.max(0, Math.min(TOTAL_STAGES - 1, index));
     currentLoop = Math.max(1, loop);
-    if (currentLoop > saveData.maxLoop) saveData.maxLoop = currentLoop;
-    saveData.run = { stage: currentStage, loop: currentLoop, upgrades: { ...upgrades } };
-    persistSave();
+    if (!practiceMode) {
+      if (currentLoop > saveData.maxLoop) saveData.maxLoop = currentLoop;
+      saveData.run = { stage: currentStage, loop: currentLoop, upgrades: { ...upgrades } };
+      persistSave();
+    }
 
     const built = buildStage(currentStage, currentLoop);
     blocks = built.blocks;
@@ -1607,6 +1799,7 @@
     queueDolphins = [...stageMeta.dolphins];
     particles = []; shockwaves = []; popups = []; lastGhostArc = [];
     score = 0; levelElapsed = 0; settleTimer = 0; postImpactTimer = 0; bonusTimer = 0; allDeadTimer = 0; flightElapsed = 0;
+    destroyedMaterials = {}; shotsUsed = 0;
     resultShown = false; isDraggingSling = false; isPanning = false; activePointerId = null;
     btnNextTurn.classList.add('hidden');
     resultOverlay.classList.add('hidden');
@@ -1620,9 +1813,9 @@
   }
 
   function loadNextDolphin() {
-    if (queueDolphins.length === 0) { loadedDolphin = null; return false; }
+    if (queueDolphins.length === 0 && !practiceMode) { loadedDolphin = null; return false; }
     const sp = getSlingPos();
-    loadedDolphin = { type: queueDolphins.shift(), x: sp.x, y: sp.y };
+    loadedDolphin = { type: queueDolphins.length ? queueDolphins.shift() : 'classic', x: sp.x, y: sp.y };
     return true;
   }
 
@@ -1682,6 +1875,7 @@
     b.hurtTimer = 0.25;
     if (b.hp <= 0) {
       b.dead = true;
+      if (b.kind === 'block') destroyedMaterials[b.material] = (destroyedMaterials[b.material] || 0) + 1;
       wakeNeighbors(b.x, b.y, 320);
       if (b.kind === 'block') {
         const m = MATERIALS[b.material];
@@ -1802,6 +1996,7 @@
     loadedDolphin = null;
 
     firstShotDone = true;
+    shotsUsed++;
     phase = 'flying'; postImpactTimer = 0; settleTimer = 0; flightElapsed = 0;
     btnNextTurn.classList.add('hidden');
     AudioFX.dolphinChirp(type === 'beluga' ? 0.72 : type === 'triple' ? 1.32 : 1.0);
@@ -1829,15 +2024,20 @@
     const starsBox = document.getElementById('result-stars');
     const resScore = document.getElementById('result-score');
     const resBest = document.getElementById('result-best');
+    const learningSummary = document.getElementById('result-learning');
     const btnNext = document.getElementById('btn-result-next');
 
     let earnedStars = 0;
-    if (won) {
+    if (won && !practiceMode) {
       AudioFX.win();
       earnedStars = score >= stageMeta.star3 ? 3 : (score >= stageMeta.star2 ? 2 : 1);
-      const key = `${currentStage}`;
-      if (score > (saveData.scores[key] || 0)) saveData.scores[key] = score;
-      if (earnedStars > (saveData.stars[key] || 0)) saveData.stars[key] = earnedStars;
+      const key = stageRecordKey(currentLoop, currentStage);
+      if (score > (saveData.loopScores[key] || 0)) saveData.loopScores[key] = score;
+      if (earnedStars > (saveData.loopStars[key] || 0)) saveData.loopStars[key] = earnedStars;
+      if (currentLoop === 1) {
+        saveData.scores[currentStage] = saveData.loopScores[key];
+        saveData.stars[currentStage] = saveData.loopStars[key];
+      }
       persistSave();
       pendingNextLoop = currentStage >= TOTAL_STAGES - 1;
       badge.textContent = `루프 ${currentLoop} · ${currentStage + 1}탄 · ${STAGE_META_NAMES[currentStage]}`;
@@ -1845,6 +2045,14 @@
       title.textContent = pendingNextLoop ? `루프 ${currentLoop} 제패!` : '스테이지 클리어!';
       btnNext.textContent = pendingNextLoop ? '강화 & 루프 ' + (currentLoop + 1) + ' ▸' : '강화 & 다음 탄 ▸';
       btnNext.className = 'gold-btn flex-[1.5] rounded-2xl py-3 text-sm font-black';
+    } else if (won) {
+      earnedStars = 0;
+      pendingNextLoop = false;
+      badge.textContent = `탄도 실험 · ${currentStage + 1}탄 · 기록 미저장`;
+      badge.className = 'inline-block rounded-full px-3 py-1 text-xs font-extrabold mb-2 bg-cyan-100 text-cyan-800';
+      title.textContent = '실험 완료!';
+      btnNext.textContent = '실험 다시하기';
+      btnNext.className = 'primary-btn flex-[1.5] rounded-2xl py-3 text-sm font-black';
     } else {
       AudioFX.lose();
       pendingNextLoop = false;
@@ -1864,8 +2072,30 @@
       starsBox.appendChild(el);
     }
     resScore.textContent = score.toLocaleString('ko-KR');
-    resBest.textContent = (saveData.scores[currentStage] || 0).toLocaleString('ko-KR');
+    resBest.textContent = (practiceMode ? 0 : saveData.loopScores[stageRecordKey(currentLoop, currentStage)] || 0).toLocaleString('ko-KR');
+    const broken = Object.entries(destroyedMaterials).filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1]);
+    const materialLesson = broken.length
+      ? `가장 많이 무너뜨린 재료: ${MATERIALS[broken[0][0]].name} ${broken[0][1]}개.`
+      : '구조물의 약한 받침이나 폭발물을 노리면 적은 발사로 연쇄 붕괴를 만들 수 있어요.';
+    learningSummary.textContent = `실험 기록: ${shotsUsed}회 발사 · ${enemies.filter(e => e.dead).length}/${enemies.length}개 표적 완료. ${materialLesson} ${STAGE_TIPS[currentStage]} 별 2개 ${stageMeta.star2.toLocaleString('ko-KR')}점 · 별 3개 ${stageMeta.star3.toLocaleString('ko-KR')}점.`;
     resultOverlay.classList.remove('hidden');
+  }
+
+  function upgradePreview(u, level) {
+    const next = level + 1;
+    const pct = value => `${Math.round(value * 100)}%`;
+    switch (u.id) {
+      case 'power': return `충격 배율 ${pct(getPowerMult())} → ${pct(1 + next * 0.22)}`;
+      case 'sling': return `발사 속도 배율 ${pct(getLaunchMult() / BASE_LAUNCH_MULT)} → ${pct(1 + next * 0.09)}`;
+      case 'size': return `돌핀 크기 +${next * 8}% · 질량 +${next * 14}%`;
+      case 'blast': return `폭발 배율 ${pct(getBlastMult())} → ${pct(1 + next * 0.22)}`;
+      case 'turbo': return `제트 대시 속도 ${Math.round(1380 * Math.min(1.6, 1 + level * 0.14))} → ${Math.round(1380 * Math.min(1.6, 1 + next * 0.14))}`;
+      case 'triple': return `분신 ${3 + level}마리 → ${4 + level}마리`;
+      case 'dive': return `급강하 충격 배율 ${pct(1 + level * 0.28)} → ${pct(1 + next * 0.28)}`;
+      case 'bonus': return `점수 배율 +${level * 25}% → +${next * 25}%`;
+      case 'extra': return `단계당 지원 돌핀 ${level}마리 → ${next}마리`;
+      default: return u.desc;
+    }
   }
 
   function openUpgradePicker() {
@@ -1900,6 +2130,7 @@
         <div class="text-xs font-black px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800">Lv.${lvl} → Lv.${lvl + 1}</div>
         <div class="text-base sm:text-lg font-black text-sky-950">${u.name}</div>
         <div class="text-xs font-bold text-sky-700 leading-snug">${u.desc}</div>
+        <div class="text-[11px] font-black text-emerald-700 leading-snug">${upgradePreview(u, lvl)}</div>
       `;
       card.addEventListener('click', () => {
         AudioFX.upgrade();
@@ -1947,8 +2178,9 @@
     stagesLoopInfo.textContent = `현재 루프 ${currentLoop} · 최고 루프 ${saveData.maxLoop}`;
     stagesGrid.innerHTML = '';
     for (let i = 0; i < TOTAL_STAGES; i++) {
-      const st = saveData.stars[i] || 0;
-      const sc = saveData.scores[i] || 0;
+      const recordKey = stageRecordKey(currentLoop, i);
+      const st = saveData.loopStars[recordKey] || 0;
+      const sc = saveData.loopScores[recordKey] || 0;
       const card = document.createElement('button');
       card.className = `rounded-2xl p-2.5 border-2 text-center transition-transform hover:-translate-y-0.5 cursor-pointer ${
         i === currentStage ? 'bg-sky-100 border-sky-400 shadow-md' : 'bg-white/85 border-sky-100 hover:border-sky-300'
@@ -1961,7 +2193,7 @@
         <div class="text-base font-black text-sky-900">${i + 1}</div>
         <div class="text-[10px] font-bold text-sky-700 truncate mb-1">${STAGE_META_NAMES[i]}</div>
         <div class="flex justify-center gap-0.5 mb-0.5">${starsHtml}</div>
-        <div class="text-[10px] font-bold text-slate-500 tabular-nums">${sc > 0 ? sc.toLocaleString('ko-KR') : '-'}</div>
+        <div class="text-[10px] font-bold text-slate-500 tabular-nums">루프 ${currentLoop} · ${sc > 0 ? sc.toLocaleString('ko-KR') : '기록 없음'}</div>
       `;
       card.addEventListener('click', () => {
         AudioFX.unlock();
@@ -2159,6 +2391,10 @@
           if (imp > 185) {
             const mat = isBoulderHit ? 'boulder' : (a.kind === 'block' ? a.material : (b.kind === 'block' ? b.material : 'wood'));
             AudioFX.hit(mat, Math.min(1, imp / 900));
+            if (isDolphinHit) {
+              const dolphin = a.kind === 'dolphin' ? a : b;
+              dolphin.impactFlash = Math.max(dolphin.impactFlash, Math.min(0.18, 0.05 + imp / 9000));
+            }
             if (isDolphinHit || isBoulderHit) {
               shakeMag = Math.max(shakeMag, Math.min(12, imp / 135));
               spawnParticles(cp.x, cp.y, 6, isBoulderHit ? '#cbd5e1' : '#e0f2fe', { speed: 180, size: 5, gravity: 380, life: 0.42, style: 'drop' });
@@ -2189,6 +2425,7 @@
       if (b.dead) continue;
       b.age += dt;
       if (b.hurtTimer > 0) b.hurtTimer -= dt;
+      if (b.impactFlash > 0) b.impactFlash = Math.max(0, b.impactFlash - dt * 1.8);
       if (b.kind === 'enemy') {
         b.blinkTimer -= dt;
         if (b.blinkTimer < -0.14) b.blinkTimer = Math.random() * 4 + 2;
@@ -2230,7 +2467,7 @@
   // 10. MAIN UPDATE LOOP
   // =========================================================================
   function update(dt) {
-    worldTime += dt;
+    worldTime += dt * (reducedMotion ? 0.15 : 1);
     levelElapsed += dt;
     const windX = stageMeta ? stageMeta.windX || 0 : 0;
 
@@ -2666,20 +2903,26 @@
     ctx.restore();
   }
 
-  function drawDolphin(x, y, type, angle = 0, scale = 1, expression = 'happy') {
+  function drawDolphin(x, y, type, angle = 0, scale = 1, expression = 'happy', impactFlash = 0) {
     const info = DOLPHIN_TYPES[type] || DOLPHIN_TYPES.classic;
     const r = info.radius;
     ctx.save();
     ctx.translate(x, y); ctx.rotate(angle);
-    ctx.scale(scale * 1.24 * getSizeMult(), scale * 1.24 * getSizeMult());
+    const impact = Math.min(1, impactFlash / 0.18);
+    const bodyScale = scale * 1.24 * getSizeMult();
+    ctx.scale(bodyScale * (1 - impact * 0.2), bodyScale * (1 + impact * 0.16));
     ctx.shadowColor = 'rgba(255, 255, 255, 0.8)'; ctx.shadowBlur = 9;
 
     if (type === 'beluga' && expression === 'flying') {
       ctx.fillStyle = 'rgba(251, 191, 36, 0.22)'; ctx.beginPath(); ctx.arc(0, 0, r * 1.35, 0, Math.PI * 2); ctx.fill();
     }
     ctx.fillStyle = info.dark; ctx.strokeStyle = info.dark; ctx.lineWidth = 2.4; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(-r * 0.85, 0); ctx.quadraticCurveTo(-r * 1.48, -r * 0.62, -r * 1.52, -r * 0.16);
-    ctx.quadraticCurveTo(-r * 1.25, 0, -r * 1.52, r * 0.24); ctx.quadraticCurveTo(-r * 1.4, r * 0.68, -r * 0.85, r * 0.14); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.save();
+    ctx.translate(-r * 0.82, 0);
+    ctx.rotate(Math.sin(worldTime * 12 + x * 0.02) * (reducedMotion ? 0.025 : 0.12));
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-r * 0.63, -r * 0.62, -r * 0.67, -r * 0.16);
+    ctx.quadraticCurveTo(-r * 0.43, 0, -r * 0.67, r * 0.24); ctx.quadraticCurveTo(-r * 0.58, r * 0.68, 0, r * 0.14); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
     ctx.fillStyle = info.color;
     ctx.beginPath(); ctx.moveTo(-r * 0.22, -r * 0.68); ctx.quadraticCurveTo(-r * 0.08, -r * 1.42, r * 0.24, -r * 1.24); ctx.quadraticCurveTo(r * 0.14, -r * 0.88, r * 0.28, -r * 0.66); ctx.closePath(); ctx.fill(); ctx.stroke();
     const bodyGrad = ctx.createLinearGradient(0, -r, 0, r);
@@ -2696,9 +2939,14 @@
     else if (type === 'triple') { ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(r * 0.38, r * 0.16, 3.2, 0, Math.PI * 2); ctx.fill(); }
     else if (type === 'beluga') { ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(r * 0.48, -r * 0.32, 4.2, 0, Math.PI * 2); ctx.fill(); }
     const ex = r * 0.54, ey = -r * 0.16;
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ex, ey, r * 0.22, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(ex + 1.5, ey, r * 0.12, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ex + 3, ey - 2, r * 0.045, 0, Math.PI * 2); ctx.fill();
+    const blinking = !reducedMotion && Math.sin(worldTime * 1.7 + x * 0.03) > 0.985;
+    if (blinking) {
+      ctx.strokeStyle = info.dark; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(ex - 4, ey); ctx.lineTo(ex + 5, ey); ctx.stroke();
+    } else {
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ex, ey, r * 0.22, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(ex + 1.5, ey, r * 0.12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ex + 3, ey - 2, r * 0.045, 0, Math.PI * 2); ctx.fill();
+    }
     if (expression === 'angry' || expression === 'flying') {
       ctx.strokeStyle = info.dark; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(ex - r * 0.26, ey - r * 0.32); ctx.lineTo(ex + r * 0.26, ey - r * 0.14); ctx.stroke();
@@ -2737,6 +2985,10 @@
       ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#fef9c3'; ctx.beginPath(); ctx.ellipse(0, r * 0.35, r * 0.56, r * 0.36, 0, 0, Math.PI * 2); ctx.fill();
     }
+    ctx.fillStyle = '#e0f2fe'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(-r * 0.72, r * 0.56, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(r * 0.72, r * 0.56, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#0f4c75'; ctx.font = `900 ${Math.max(6, r * 0.27)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('BOT', 0, r * 0.65);
     const blinking = e.blinkTimer < 0, isHurt = e.hurtTimer > 0 || dmgRatio > 0.4;
     [-1, 1].forEach(s => {
       const ex = s * r * 0.32, ey = -r * 0.1;
@@ -2788,6 +3040,10 @@
       ctx.fillStyle = '#94a3b8'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 2.6;
       roundRect(ctx, -hw, -hh, b.w, b.h, 4); ctx.fill(); ctx.stroke();
       ctx.fillStyle = 'rgba(255, 255, 255, 0.22)'; ctx.fillRect(-hw + 3, -hh + 3, b.w - 6, Math.min(7, b.h * 0.3));
+      for (let i = 0; i < Math.min(5, Math.floor(b.w / 18)); i++) {
+        ctx.fillStyle = 'rgba(51, 65, 85, 0.32)';
+        ctx.beginPath(); ctx.arc(-hw + 10 + i * 17, 0, 2.2, 0, Math.PI * 2); ctx.fill();
+      }
     }
     if (dmg > 0.28) {
       ctx.strokeStyle = b.material === 'ice' ? '#0369a1' : 'rgba(28, 25, 23, 0.65)'; ctx.lineWidth = 2;
@@ -2801,7 +3057,8 @@
   function render() {
     ctx.save(); ctx.scale(dpr, dpr);
     drawSkyAndLagoon();
-    const shX = (Math.random() - 0.5) * shakeMag, shY = (Math.random() - 0.5) * shakeMag;
+    const visibleShake = screenShakeEnabled && !reducedMotion ? shakeMag : 0;
+    const shX = (Math.random() - 0.5) * visibleShake, shY = (Math.random() - 0.5) * visibleShake;
     ctx.save();
     ctx.translate(-camX * camZoom + shX, getRenderOffsetY() + shY);
     ctx.scale(camZoom, camZoom);
@@ -2863,7 +3120,7 @@
         ctx.fillStyle = `rgba(255, 255, 255, ${0.25 + (i / d.trail.length) * 0.55})`;
         ctx.beginPath(); ctx.arc(t.x, t.y, t.r * (0.45 + (i / d.trail.length) * 0.65), 0, Math.PI * 2); ctx.fill();
       }
-      if (!d.dead) drawDolphin(d.x, d.y, d.dolphinType, d.angle, 1, 'flying');
+      if (!d.dead) drawDolphin(d.x, d.y, d.dolphinType, d.angle, 1, 'flying', d.impactFlash);
     }
 
     for (const sw of shockwaves) {
@@ -2902,7 +3159,7 @@
 
   canvas.addEventListener('pointerdown', (e) => {
     AudioFX.unlock();
-    if (['title', 'won', 'lost', 'upgrade'].includes(phase) || !stagesOverlay.classList.contains('hidden') || !upgradesViewOverlay.classList.contains('hidden')) return;
+    if (['title', 'won', 'lost', 'upgrade'].includes(phase) || !stagesOverlay.classList.contains('hidden') || !upgradesViewOverlay.classList.contains('hidden') || !guideOverlay.classList.contains('hidden') || !settingsOverlay.classList.contains('hidden')) return;
     const sp = getPointerPos(e), wp = screenToWorld(sp.x, sp.y);
     if (phase === 'flying' || phase === 'settle') {
       const active = flyingDolphins.find(d => d.isActiveDolphin && !d.dead && !d.abilityUsed);
@@ -2928,6 +3185,7 @@
       if (anchor.y + dy > floorY) dy = floorY - anchor.y;
       loadedDolphin.x = anchor.x + dx; loadedDolphin.y = anchor.y + dy;
       if (dist > 26) AudioFX.creak(dist / MAX_PULL);
+      updateHUD();
     } else if (isPanning) {
       camX = clampCam(panStartCamX - (sp.x - panStartX) / camZoom);
       targetCamX = camX;
@@ -2955,17 +3213,77 @@
   }, { passive: false });
 
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'Space') { e.preventDefault(); if (phase === 'flying' || phase === 'settle') activateDolphinAbility(); }
-    else if (e.code === 'KeyR' && !['title', 'upgrade'].includes(phase)) loadStage(currentStage, currentLoop);
+    if (e.code === 'Escape') {
+      if (!guideOverlay.classList.contains('hidden')) closeGuide();
+      else if (!settingsOverlay.classList.contains('hidden')) settingsOverlay.classList.add('hidden');
+      else if (!stagesOverlay.classList.contains('hidden')) stagesOverlay.classList.add('hidden');
+      else if (!upgradesViewOverlay.classList.contains('hidden')) upgradesViewOverlay.classList.add('hidden');
+    } else if (e.code === 'Space' && !['BUTTON', 'INPUT'].includes(e.target.tagName)) {
+      e.preventDefault();
+      if (phase === 'flying' || phase === 'settle') activateDolphinAbility();
+    } else if (e.code === 'KeyR' && !['title', 'upgrade'].includes(phase) && !['BUTTON', 'INPUT'].includes(e.target.tagName)) {
+      loadStage(currentStage, currentLoop, practiceMode);
+    }
   });
 
   // UI Listeners
   document.getElementById('btn-play').addEventListener('click', () => {
     AudioFX.unlock(); titleOverlay.classList.add('hidden'); loadStage(0, 1);
+    if (!saveData.tutorialSeen) openGuide();
+  });
+  document.getElementById('btn-title-lab').addEventListener('click', () => {
+    AudioFX.unlock();
+    titleOverlay.classList.add('hidden');
+    physicsLabEnabled = true;
+    loadStage(0, 1, true);
+    if (!saveData.tutorialSeen) openGuide();
   });
   btnTitleContinue.addEventListener('click', () => {
     AudioFX.unlock(); titleOverlay.classList.add('hidden');
     loadStage(saveData.run.stage || 0, saveData.run.loop || 1);
+    if (!saveData.tutorialSeen) openGuide();
+  });
+  document.getElementById('btn-help').addEventListener('click', openGuide);
+  btnAbility.addEventListener('click', () => { AudioFX.unlock(); activateDolphinAbility(); });
+  document.getElementById('btn-close-guide').addEventListener('click', closeGuide);
+  document.getElementById('btn-guide-lab').addEventListener('click', () => {
+    physicsLabEnabled = true;
+    titleOverlay.classList.add('hidden');
+    loadStage(currentStage, currentLoop, true);
+    closeGuide();
+    updateHUD();
+  });
+  document.getElementById('btn-settings').addEventListener('click', () => {
+    settingShake.checked = screenShakeEnabled;
+    settingMotion.checked = reducedMotion;
+    settingEffects.checked = effectsEnabled;
+    settingMusic.checked = musicEnabled;
+    settingsOverlay.classList.remove('hidden');
+    document.getElementById('btn-close-settings').focus();
+  });
+  document.getElementById('btn-close-settings').addEventListener('click', () => settingsOverlay.classList.add('hidden'));
+  settingShake.addEventListener('change', () => {
+    screenShakeEnabled = settingShake.checked;
+    gameSettings.screenShake = screenShakeEnabled;
+    persistSave();
+  });
+  settingMotion.addEventListener('change', () => {
+    reducedMotion = settingMotion.checked;
+    gameSettings.reducedMotion = reducedMotion;
+    applySettings();
+    persistSave();
+  });
+  settingEffects.addEventListener('change', () => {
+    effectsEnabled = settingEffects.checked;
+    gameSettings.effects = effectsEnabled;
+    applySettings();
+    persistSave();
+  });
+  settingMusic.addEventListener('change', () => {
+    musicEnabled = settingMusic.checked;
+    gameSettings.music = musicEnabled;
+    AudioFX.setMusicEnabled(musicEnabled);
+    persistSave();
   });
   document.getElementById('btn-title-stages').addEventListener('click', () => { AudioFX.unlock(); openStagesModal(); });
   document.getElementById('btn-stages').addEventListener('click', () => { AudioFX.unlock(); openStagesModal(); });
@@ -2978,21 +3296,24 @@
   });
   btnUpgradesView.addEventListener('click', () => openUpgradesView());
   document.getElementById('btn-close-upgrades-view').addEventListener('click', () => upgradesViewOverlay.classList.add('hidden'));
-  document.getElementById('btn-restart').addEventListener('click', () => { AudioFX.unlock(); loadStage(currentStage, currentLoop); });
+  document.getElementById('btn-restart').addEventListener('click', () => { AudioFX.unlock(); loadStage(currentStage, currentLoop, practiceMode); });
   document.getElementById('btn-cam').addEventListener('click', () => {
     AudioFX.unlock();
     targetCamX = targetCamX < 280 ? clampCam(WORLD_W - getVisibleWorldW() - 20) : clampCam(0);
   });
   document.getElementById('btn-sound').addEventListener('click', () => {
     const on = AudioFX.toggle();
-    document.getElementById('icon-sound-on').classList.toggle('hidden', !on);
-    document.getElementById('icon-sound-off').classList.toggle('hidden', on);
+    effectsEnabled = on;
+    gameSettings.effects = on;
+    applySettings();
+    persistSave();
   });
   btnNextTurn.addEventListener('click', () => finishTurn());
-  document.getElementById('btn-result-retry').addEventListener('click', () => { resultOverlay.classList.add('hidden'); loadStage(currentStage, currentLoop); });
+  document.getElementById('btn-result-retry').addEventListener('click', () => { resultOverlay.classList.add('hidden'); loadStage(currentStage, currentLoop, practiceMode); });
   document.getElementById('btn-result-next').addEventListener('click', () => {
     resultOverlay.classList.add('hidden');
-    if (phase === 'won') openUpgradePicker();
+    if (practiceMode) loadStage(currentStage, currentLoop, true);
+    else if (phase === 'won') openUpgradePicker();
     else loadStage(currentStage, currentLoop);
   });
   document.getElementById('btn-result-stages').addEventListener('click', () => { resultOverlay.classList.add('hidden'); openStagesModal(); });
@@ -3012,6 +3333,7 @@
   window.addEventListener('resize', resize);
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => resize()).observe(canvas.parentElement);
   resize();
+  applySettings();
 
   if (saveData.run && (saveData.run.stage > 0 || saveData.run.loop > 1 || totalUpgradeCount() > 0)) {
     btnTitleContinue.classList.remove('hidden');
