@@ -1,0 +1,19 @@
+[Unit]
+Description=Angry Dolphins cooperative relay
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/angry-dolphins
+ExecStart=/usr/bin/python3 /opt/angry-dolphins/coop_server.py --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
