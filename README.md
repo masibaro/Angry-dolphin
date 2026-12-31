@@ -2,6 +2,8 @@
 
 브라우저에서 실행되는 Canvas 기반 물리 퍼즐 게임입니다. 돌핀 팀을 새총으로 발사해 병·캔·비닐 등 해양 쓰레기 모양의 연습용 로봇 표적을 맞히고, 재료별 구조물과 폭발물의 연쇄 반응을 이용해 산호초 코스를 통과하세요.
 
+설치 방법은 [INSTALL.md](INSTALL.md)를 참고하세요. 협동 플레이 서버 설치(Nginx·Apache), 업데이트, 문제 해결까지 정리돼 있습니다.
+
 ## 실행
 
 `angry_dolphins.html`을 브라우저에서 열거나 저장소 루트에서 `python3 -m http.server 8000`을 실행한 뒤 `http://localhost:8000/angry_dolphins.html`에 접속하세요. 별도 빌드 없이 실행되며, Tailwind CDN에 연결할 수 없을 때는 내장된 기본 화면 스타일을 사용합니다.
