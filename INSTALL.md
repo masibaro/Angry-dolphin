@@ -4,7 +4,7 @@
 
 ## 1. 혼자 플레이 (가장 간단)
 
-`angry_dolphins.html`을 브라우저에서 열면 바로 실행됩니다. 또는 저장소 폴더에서:
+`angry_dolphins.html`을 브라우저에서 열면 바로 실행됩니다. 스크립트와 스타일이 모두 내장되어 있어 인터넷 연결이 필요하지 않습니다. 또는 저장소 폴더에서:
 
 ```bash
 python3 -m http.server 8000
@@ -57,33 +57,32 @@ sudo systemctl reload nginx
 
 ### 2-3. Apache인 경우
 
-프록시 모듈을 켭니다.
+Apache 2.4에서 프록시와 요청 제한 모듈을 켠 뒤 설정 파일을 설치합니다.
 
 ```bash
-sudo a2enmod proxy proxy_http headers
+sudo a2enmod proxy proxy_http headers reqtimeout
+sudo install -m 644 deploy/apache-vhost.conf /etc/apache2/angry-dolphins.conf
+sudo install -D -m 644 deploy/angry-dolphins-apache.conf /etc/systemd/system/angry-dolphins.service.d/proxy-limits.conf
 ```
 
-기존 HTTPS 가상호스트(`<VirtualHost *:443> ... </VirtualHost>`) 안에 다음을 추가합니다.
+기존 HTTPS 가상호스트(`<VirtualHost *:443> ... </VirtualHost>`) 안에 다음 줄을 추가합니다. 이미 같은 게임 경로를 프록시한다면 기존 설정은 제거하세요. 가상호스트에 더 엄격한 `RequestReadTimeout` 설정이 있다면 그 값을 유지하세요.
 
 ```apache
-ProxyPreserveHost On
-RequestHeader set X-Forwarded-Proto "https"
-ProxyPass /angry_dolphins.html http://127.0.0.1:8000/angry_dolphins.html
-ProxyPassReverse /angry_dolphins.html http://127.0.0.1:8000/angry_dolphins.html
-ProxyPass /angry-dolphins-api/ http://127.0.0.1:8000/angry-dolphins-api/
-ProxyPassReverse /angry-dolphins-api/ http://127.0.0.1:8000/angry-dolphins-api/
+Include /etc/apache2/angry-dolphins.conf
 ```
 
-`ProxyPreserveHost On`과 `X-Forwarded-Proto`가 없으면 방 만들기가 "게임을 연 주소에서만 요청할 수 있습니다" 오류로 실패합니다. 협동 서버가 원래 접속 주소와 실제 프로토콜을 확인하기 때문입니다.
+스니펫은 원래 `Host`와 HTTPS 여부를 전달하며 API 요청 크기(256,000바이트)와 프록시 대기 시간을 제한합니다. 서비스 오버라이드는 Apache가 덮어쓴 `X-Angry-Client-IP`를 사용해 IP별로 방 생성·참가(분당 12회, 초기 버스트 6회), 동기화 등(초당 35회, 초기 버스트 31회), 동시 요청(20개)을 제한합니다. 같은 Wi-Fi의 두 기기가 각각 초당 10번 동기화할 수 있습니다. 오버라이드는 Apache 전용이며, 이 모드에서 협동 서버는 반드시 `127.0.0.1`에만 바인딩하고 신뢰할 수 있는 프록시를 통해 접근해야 합니다.
 
-그다음 설정을 검사하고 다시 불러옵니다.
+그다음 설정을 검사하고 서비스를 다시 시작합니다.
 
 ```bash
 sudo apache2ctl configtest
+sudo systemctl daemon-reload
+sudo systemctl restart angry-dolphins
 sudo systemctl reload apache2
 ```
 
-이미 다른 서비스가 8000 포트를 쓰고 있으면, 서비스 파일(`/etc/systemd/system/angry-dolphins.service`)의 `--port` 값과 웹서버 프록시 포트를 같은 다른 포트(예: 8001)로 바꿔 주세요.
+이미 다른 서비스가 8000 포트를 쓰고 있으면, 서비스 파일의 `--port`(Apache는 `angry-dolphins.service.d/proxy-limits.conf`의 값)와 웹서버 프록시 포트를 같은 다른 포트(예: 8001)로 바꿔 주세요.
 
 ### 2-4. 접속과 플레이
 
@@ -104,7 +103,7 @@ sudo install -m 644 angry_dolphins.html coop_server.py /opt/angry-dolphins/
 sudo systemctl restart angry-dolphins
 ```
 
-그다음 두 태블릿에서 페이지를 새로고침하세요. 진행 중인 협동 방은 종료됩니다.
+기존 Apache 설치를 업데이트하는 경우에는 2-3절의 스니펫과 서비스 오버라이드도 설치하세요. 그다음 두 태블릿에서 페이지를 새로고침하세요. 진행 중인 협동 방은 종료됩니다.
 
 ## 4. 같은 네트워크에서 시험만 할 때
 

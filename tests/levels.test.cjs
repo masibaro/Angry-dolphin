@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-function createGame(savedRun, hash = '') {
+function createGame(savedRun, hash = '', runtime = {}) {
   const elements = new Map();
   function element() {
     const listeners = {};
@@ -44,7 +44,7 @@ function createGame(savedRun, hash = '') {
   };
   const context = {
     document, localStorage, performance, requestAnimationFrame() {},
-    setInterval, clearInterval
+    setInterval, clearInterval, setTimeout, clearTimeout, AbortController, ...runtime
   };
   context.window = context;
   context.location = { href: `http://localhost/angry_dolphins.html${hash}`, hash };
@@ -72,12 +72,14 @@ function createGame(savedRun, hash = '') {
     },
     coop: {
       setup: (player = 1, stage = 0) => {
-        coop = { room: 'TEST01', token: 'test', player, peer: true, actions: [], pointerId: null };
+        coop = createCoopSession({ room: 'TEST01', token: 'test', player });
+        coop.peer = true;
         startCoopStage(stage);
       },
       action: applyCoopAction, snapshot: coopSnapshot, apply: applyCoopSnapshot,
       layout: coopLayout, next: startCoopStage, anchor: coopAnchor,
-      input: coopInput, updateStatus: updateCoopStatus,
+      input: coopInput, updateStatus: updateCoopStatus, sync: () => syncCoop(coop),
+      validate: validCoopSnapshot,
       state: () => ({ session: coop, phase })
     },
     names: STAGE_META_NAMES, tips: STAGE_TIPS,
@@ -114,6 +116,27 @@ test('custom levels validate, build terrain and objects, and round-trip through 
     version: 1, terrain: [[0, 500], [100, 600]],
     objects: [{ type: 'target', x: 'invalid', y: 40 }]
   }), /좌표가 올바르지 않습니다/);
+});
+
+test('editor import reserves explicit IDs and deletes only the selected object after collision repair', () => {
+  const { game, document } = createGame({ settings: { effects: false } });
+  const ids = ['object-2', '', 'object-2', 'object-3', 'object-2-2', 'x'.repeat(81), undefined, 'object-7'];
+  game.editor.open({
+    version: 1, targetRadius: 19, terrain: [[-400, 650], [2015, 650]],
+    objects: ids.map((id, index) => ({ id, type: 'target', x: 650 + index * 60, y: 450 }))
+  });
+  const { draft } = game.editor.state();
+  const repaired = Array.from(draft.objects, item => item.id);
+  assert.equal(new Set(repaired).size, ids.length);
+  for (const index of [0, 3, 4, 7]) assert.equal(repaired[index], ids[index]);
+  assert.equal(JSON.stringify(game.editor.parse(game.editor.encode(draft))), JSON.stringify(draft));
+
+  document.getElementById('editor-tool').value = 'select';
+  game.editor.place({ x: 710, y: 450 });
+  game.editor.remove();
+  assert.deepEqual(Array.from(game.editor.state().draft.objects, item => item.id),
+    repaired.filter(id => id !== repaired[1]));
+  assert.deepEqual(Array.from(game.state().enemies, item => item.editorId), repaired.filter(id => id !== repaired[1]));
 });
 
 test('all target types use a TNT-sized hitbox in campaign, editor, and co-op', () => {
@@ -644,6 +667,181 @@ test('co-op guest simulates shots locally through delayed snapshots and reconcil
   assert.equal(guest.state().flyingDolphins.length, 0);
 });
 
+function coopNetwork(fetch) {
+  const timers = new Map();
+  let key = 0;
+  return {
+    runtime: {
+      fetch, performance: { now: () => 0 },
+      setTimeout: (callback, delay) => (timers.set(++key, { callback, delay }), key),
+      clearTimeout: id => timers.delete(id)
+    },
+    delays: () => Array.from(timers.values(), job => job.delay),
+    poll() {
+      assert.equal(timers.size, 1);
+      const [id, job] = timers.entries().next().value;
+      timers.delete(id);
+      return job.callback();
+    }
+  };
+}
+
+const coopHttp = (body, status = 200) => ({
+  status, ok: status >= 200 && status < 300,
+  text: async () => typeof body === 'string' ? body : JSON.stringify(body)
+});
+const copySnapshot = game => JSON.parse(JSON.stringify(game.coop.snapshot()));
+
+test('guest retransmits the same release until the host acknowledges even a rejected shot', async () => {
+  const host = createGame().game;
+  host.coop.setup();
+  host.coop.state().session.turn = 2;
+  const snapshot = copySnapshot(host);
+  const attempts = [];
+  const network = coopNetwork(async (_, request) => {
+    attempts.push(JSON.parse(request.body).actions);
+    if (attempts.length === 1) throw new Error('lost response');
+    return coopHttp({ peer: true, ack: attempts.length === 2 ? 0 : 2, snapshot });
+  });
+  const { game: guest } = createGame(null, '', network.runtime);
+  guest.coop.setup(2);
+  guest.coop.apply(snapshot);
+  const anchor = guest.coop.anchor(2);
+  const release = { x: anchor.x + 100, y: anchor.y + 35 };
+  guest.coop.input('down', anchor);
+  guest.coop.input('up', release);
+  const session = guest.coop.state().session;
+
+  await guest.coop.sync();
+  assert.equal(session.pendingShot.id, 2);
+  assert.deepEqual(network.delays(), [500]);
+  await network.poll();
+  assert.equal(session.pendingShot.id, 2);
+  assert.deepEqual(attempts[1], attempts[0]);
+  await network.poll();
+  assert.deepEqual(attempts[2], attempts[0]);
+  assert.equal(session.pendingShot, null);
+  assert.equal(session.actions.length, 0);
+  guest.coop.input('down', anchor);
+  assert.equal(session.actions[0].id, 3);
+});
+
+test('host deduplicates deliveries and ignores an old release on the next stage or guest', async () => {
+  let reply;
+  const acks = [];
+  const network = coopNetwork(async (_, request) => {
+    acks.push(JSON.parse(request.body).ack);
+    return coopHttp(reply);
+  });
+  const { game } = createGame(null, '', network.runtime);
+  game.coop.setup();
+  const session = game.coop.state().session;
+  session.turn = 2;
+  const anchor = game.coop.anchor(2);
+  const down = { id: 1, type: 'down', epoch: 1, shotId: 0, ...anchor };
+  const release = { ...down, id: 2, type: 'up', x: anchor.x + 100, y: anchor.y + 35 };
+  reply = { peer: true, guestGeneration: 1, actions: [down] };
+  await game.coop.sync();
+  assert.ok(session.aims[2]);
+  reply.actions = [down, release];
+  await network.poll();
+  assert.equal(session.shotId, 1);
+  await network.poll();
+  assert.equal(session.shotId, 1);
+  assert.deepEqual(acks, [0, 1, 2]);
+
+  game.coop.next(1);
+  session.turn = 2;
+  reply.actions = [{ ...release, id: 3 }];
+  await network.poll();
+  assert.equal(session.ack, 3);
+  assert.equal(session.shotId, 0);
+  const currentDown = { ...down, epoch: session.epoch, ...game.coop.anchor(2) };
+  reply = { peer: true, guestGeneration: 2, actions: [currentDown] };
+  await network.poll();
+  assert.equal(session.ack, 1);
+  assert.ok(session.aims[2]);
+  reply = { peer: true, guestGeneration: 1, actions: [{ ...release, epoch: session.epoch }] };
+  await network.poll();
+  assert.equal(session.shotId, 0);
+});
+
+test('a stage change frees guest input without abandoning unacknowledged IDs', async () => {
+  const host = createGame().game;
+  host.coop.setup();
+  host.coop.state().session.turn = 2;
+  let snapshot = copySnapshot(host);
+  const network = coopNetwork(async () => coopHttp({ peer: true, ack: 0, snapshot }));
+  const { game: guest } = createGame(null, '', network.runtime);
+  guest.coop.setup(2);
+  guest.coop.apply(snapshot);
+  const anchor = guest.coop.anchor(2);
+  guest.coop.input('down', anchor);
+  guest.coop.input('up', { x: anchor.x + 110, y: anchor.y });
+  await guest.coop.sync();
+  assert.ok(guest.coop.state().session.pendingShot);
+  host.coop.next(1);
+  host.coop.state().session.turn = 2;
+  snapshot = copySnapshot(host);
+  await network.poll();
+  assert.equal(guest.coop.state().session.pendingShot, null);
+  guest.coop.input('down', guest.coop.anchor(2));
+  assert.deepEqual(Array.from(guest.coop.state().session.actions, ({ id, epoch }) => [id, epoch]),
+    [[1, 1], [2, 1], [3, 2]]);
+});
+
+test('co-op scales back transient retries and returns terminal HTTP errors to the lobby', async () => {
+  const statusCodes = [429, 503, 200, 503, 403];
+  const network = coopNetwork(async () => {
+    const status = statusCodes.shift();
+    return coopHttp(status === 200 ? { peer: false, guestGeneration: 0, actions: [] } : '<html>proxy error</html>',
+      status);
+  });
+  const { game, document } = createGame(null, '', network.runtime);
+  game.coop.setup();
+  await game.coop.sync();
+  assert.deepEqual(network.delays(), [500]);
+  await network.poll();
+  assert.deepEqual(network.delays(), [1000]);
+  await network.poll();
+  assert.deepEqual(network.delays(), [100]);
+  await network.poll();
+  assert.deepEqual(network.delays(), [500]);
+  await network.poll();
+  assert.equal(game.coop.state().session, null);
+  assert.equal(game.coop.state().phase, 'title');
+  assert.deepEqual(network.delays(), []);
+  assert.equal(document.getElementById('coop-lobby').classList.contains('hidden'), false);
+  assert.match(document.getElementById('coop-lobby-status').textContent, /403/);
+
+  const expired = coopNetwork(async () => coopHttp({ error: '방이 없습니다.' }, 404));
+  const guest = createGame(null, '', expired.runtime);
+  guest.game.coop.setup(2);
+  await guest.game.coop.sync();
+  assert.equal(guest.game.coop.state().session, null);
+  assert.deepEqual(expired.delays(), []);
+  assert.match(guest.document.getElementById('coop-lobby-status').textContent, /방이 없습니다/);
+});
+
+test('guest verifies nested snapshot geometry and collection bounds before replacing game state', () => {
+  const host = createGame().game, guest = createGame().game;
+  host.coop.setup(1, 2);
+  guest.coop.setup(2);
+  const snapshot = copySnapshot(host);
+  guest.coop.apply(snapshot);
+  for (const change of [
+    bad => { bad.blocks[0].w = -1; },
+    bad => { bad.terrain[1] = bad.terrain[0]; },
+    bad => { bad.aims[2] = { x: 0 }; },
+    bad => { bad.enemies = Array.from({ length: 21 }, () => bad.enemies[0]); }
+  ]) {
+    const bad = copySnapshot(host);
+    change(bad);
+    assert.throws(() => guest.coop.apply(bad), /게임 상태가 올바르지 않습니다/);
+  }
+  assert.equal(JSON.stringify(guest.coop.snapshot()), JSON.stringify(snapshot));
+});
+
 test('co-op stages can be cleared with repeated shots from both sides', () => {
   const { game } = createGame({ settings: { effects: false } });
   for (let stage = 0; stage < 6; stage++) {
@@ -656,6 +854,7 @@ test('co-op stages can be cleared with repeated shots from both sides', () => {
       const x = anchor.x + (player === 1 ? -pull : pull);
       game.coop.action(player, { type: 'down', ...anchor });
       game.coop.action(player, { type: 'up', x, y: anchor.y + height });
+      assert.ok(game.coop.validate(game.coop.snapshot()), 'the active shot is wire-compatible');
       for (let frame = 0; frame < 400 && game.coop.state().session.busy; frame++) game.update(1 / 60);
       for (let frame = 0; frame < 65 && game.coop.state().phase === 'coop' &&
         game.state().enemies.every(enemy => enemy.dead); frame++) game.update(1 / 60);

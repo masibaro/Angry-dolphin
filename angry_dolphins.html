@@ -1,11 +1,10 @@
 <!DOCTYPE html>
-<html lang="ko" class="offline-ui">
+<html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>앵그리 돌핀 - Angry Dolphins</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%232563eb'/%3E%3Cellipse cx='34' cy='36' rx='18' ry='11' fill='%23f0f9ff'/%3E%3Cpath d='M28 24 C30 14,39 14,37 25' fill='%231e3a8a'/%3E%3Ccircle cx='44' cy='31' r='3' fill='%230f172a'/%3E%3C/svg%3E" />
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js" onload="document.documentElement.classList.remove('offline-ui')"></script>
   <style>
     * {
       box-sizing: border-box;
@@ -22,6 +21,8 @@
       background: #0c7bb3;
       font-family: 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR', system-ui, -apple-system, sans-serif;
     }
+    button, input, select, textarea { font: inherit; }
+    input, textarea { user-select: text; -webkit-user-select: text; }
     .hidden { display: none !important; }
     #game-wrap {
       position: relative;
@@ -58,6 +59,13 @@
     .hud-btn:hover { background: #ffffff; transform: translateY(-1px); box-shadow: 0 6px 16px rgba(8, 60, 98, 0.24); }
     .hud-btn:active { transform: translateY(1px) scale(0.96); }
     .modal-card {
+      width: min(100%, 450px);
+      max-height: 90vh;
+      max-height: 90dvh;
+      overflow-y: auto;
+      touch-action: pan-y;
+      padding: 20px;
+      border-radius: 24px;
       background: linear-gradient(180deg, #fffef9 0%, #eaf8ff 100%);
       border: 3px solid #ffffff;
       box-shadow: 0 24px 60px rgba(5, 48, 82, 0.36), 0 4px 0 #7ec8e3;
@@ -127,56 +135,132 @@
       scroll-behavior: auto !important;
       transition-duration: 0.01ms !important;
     }
-    .offline-ui #hud {
+    #hud {
       position: fixed; inset: 0 0 auto; z-index: 20; padding: 8px;
       display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; pointer-events: none;
     }
-    .offline-ui #hud > div { pointer-events: auto; }
-    .offline-ui #hud > div:first-child { display: flex; flex-direction: column; gap: 5px; max-width: 62vw; }
-    .offline-ui #hud > div:first-child > div:not(#hud-objective):not(#hud-history),
-    .offline-ui #hud > div:last-child { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
-    .offline-ui #hud > div:last-child { flex-wrap: nowrap; }
-    .offline-ui #hud > div:last-child > .hud-pill { min-width: 40px; white-space: nowrap; text-align: right; }
-    .offline-ui #hud svg { width: 18px; height: 18px; }
-    .offline-ui .hud-pill, .offline-ui .hud-btn, .offline-ui #hud-objective, .offline-ui #hud-history {
+    #hud > div { pointer-events: auto; }
+    .hud-info { display: flex; flex-direction: column; gap: 5px; min-width: 0; max-width: 66vw; }
+    .hud-row, .hud-tools { display: flex; align-items: center; gap: 4px; }
+    .hud-row { flex-wrap: wrap; }
+    .hud-tools { flex-shrink: 0; }
+    .hud-pill, .hud-btn {
       border-radius: 12px; padding: 5px 8px; font-size: 12px; font-weight: 700;
     }
-    .offline-ui #dolphin-select { max-width: 145px; font-size: 12px; }
-    .offline-ui #bottom-bar {
+    .hud-tools button { display: grid; place-items: center; min-width: 28px; min-height: 30px; }
+    .hud-tools svg, #btn-stages svg { width: 18px; height: 18px; flex-shrink: 0; color: #0369a1; }
+    #icon-sound-off { color: #64748b; }
+    .hud-score { display: flex; flex-direction: column; align-items: flex-end; min-width: 50px; }
+    .hud-score span:first-child { font-size: 10px; color: #0369a1; }
+    #hud-score { font-weight: 900; }
+    #btn-stages, #hud-enemies, #hud-wind, #ability-badge, #btn-next-turn {
+      display: flex; align-items: center; gap: 5px;
+    }
+    #hud-stage-label, #ability-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #btn-stages, #ability-badge { min-width: 0; max-width: 100%; }
+    .enemy-dot { width: 12px; height: 12px; border: 2px solid #b45309; background: #fbbf24; }
+    .enemy-dot, #ability-dot { display: inline-block; flex-shrink: 0; border-radius: 50%; }
+    #ability-dot { width: 10px; height: 10px; }
+    #ability-badge, #hint-pill { opacity: 0; transition: opacity .3s ease; }
+    #hud-loop-badge, #hud-practice, #upgrade-loop-banner, #result-badge {
+      display: inline-block; padding: 4px 10px; border-radius: 100px; font-size: 11px; font-weight: 800;
+    }
+    #hud-loop-badge, #upgrade-loop-banner { background: #fde68a; color: #78350f; }
+    #hud-practice { background: #cffafe; color: #164e63; }
+    #dolphin-select { max-width: 145px; font-size: 12px; }
+    .hud-info > .ghost-btn { width: 100%; padding: 7px; border-radius: 12px; font-size: 12px; font-weight: 700; }
+    #bottom-bar {
       position: fixed; z-index: 20; bottom: 12px; left: 0; right: 0;
-      display: flex; justify-content: center; pointer-events: none;
+      display: flex; justify-content: center; align-items: center; gap: 8px; padding: 0 8px; pointer-events: none;
     }
-    .offline-ui #btn-next-turn { pointer-events: auto; }
-    .offline-ui #physics-panel { position: fixed; bottom: 52px; max-width: 90vw; }
-    .offline-ui #title-overlay, .offline-ui #guide-overlay, .offline-ui #settings-overlay,
-    .offline-ui #stages-overlay, .offline-ui #upgrades-view-overlay,
-    .offline-ui #upgrade-overlay, .offline-ui #result-overlay {
+    #hint-pill, #physics-panel { text-align: center; }
+    #btn-next-turn { pointer-events: auto; flex-shrink: 0; }
+    #physics-panel { position: fixed; bottom: 52px; width: max-content; max-width: 90vw; }
+    .modal-overlay {
       position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center;
-      padding: 14px; background: rgba(8, 47, 73, .55);
+      padding: 14px; background: rgba(8, 47, 73, .48); backdrop-filter: blur(3px);
     }
-    .offline-ui #title-overlay { z-index: 30; }
-    .offline-ui #guide-overlay, .offline-ui #settings-overlay, .offline-ui #upgrade-overlay { z-index: 50; }
-    .offline-ui .modal-card {
-      border-radius: 24px; padding: 20px; width: min(100%, 560px); max-height: 90vh; overflow-y: auto;
+    #title-overlay { z-index: 30; background: rgba(8, 47, 73, .28); }
+    #guide-overlay, #settings-overlay, #upgrade-overlay { z-index: 50; }
+    #guide-overlay .modal-card, #stages-overlay .modal-card { width: min(100%, 575px); }
+    #upgrade-overlay .modal-card { width: min(100%, 660px); }
+    #result-overlay .modal-card { width: min(100%, 430px); }
+    #title-overlay .modal-card, #result-overlay .modal-card, #upgrade-overlay .modal-card { text-align: center; }
+    .modal-card h1, .modal-card h2, .modal-card h3 { margin: 0; color: #082f49; line-height: 1.2; }
+    .modal-card h1 { font-size: 30px; font-weight: 900; }
+    .modal-card h2 { font-size: 21px; font-weight: 900; }
+    .modal-card h3 { font-size: 15px; font-weight: 800; }
+    .modal-card p { margin: 7px 0 12px; color: #075985; font-size: 13px; line-height: 1.4; }
+    .modal-card button { border-radius: 14px; padding: 8px 12px; font-size: 13px; font-weight: 800; }
+    .modal-header, .modal-actions { display: flex; align-items: center; gap: 8px; }
+    .modal-header { justify-content: space-between; margin-bottom: 12px; }
+    .modal-header p { margin-bottom: 0; }
+    .modal-actions { justify-content: center; }
+    .modal-actions button { flex: 1; }
+    .modal-header button { white-space: nowrap; }
+    .full-button { display: block; width: 100%; margin-top: 8px; }
+    #btn-play { font-size: 18px; padding: 10px; margin: 0 0 10px; }
+    #title-overlay svg { width: 96px; height: 80px; }
+    .dolphin-grid, .guide-grid, #stages-grid, #upgrade-cards { display: grid; gap: 8px; }
+    .dolphin-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 10px 0; gap: 5px; }
+    .dolphin-grid > div, .guide-grid > div, #settings-overlay label, .upgrade-row, .result-scoreboard {
+      border: 1px solid #e0f2fe; border-radius: 12px; padding: 10px; background: rgba(255,255,255,.82);
     }
-    .offline-ui .modal-card h1, .offline-ui .modal-card h2, .offline-ui .modal-card h3 { margin: 4px 0 8px; }
-    .offline-ui .modal-card p { margin: 8px 0; }
-    .offline-ui .modal-card button { border-radius: 12px; padding: 9px 12px; font-weight: 700; }
-    .offline-ui #title-overlay .modal-card, .offline-ui #result-overlay .modal-card,
-    .offline-ui #upgrade-overlay .modal-card { text-align: center; }
-    .offline-ui #title-overlay svg { width: 96px; height: 80px; }
-    .offline-ui #title-overlay .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: 12px 0; }
-    .offline-ui #btn-play, .offline-ui #btn-guide-lab { display: block; width: 100%; margin: 8px 0; }
-    .offline-ui #btn-title-editor { display: block; width: 100%; margin-top: 8px; }
-    .offline-ui #title-overlay .flex, .offline-ui #result-overlay .flex { display: flex; gap: 8px; justify-content: center; }
-    .offline-ui #stages-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-    .offline-ui #stages-grid svg { width: 12px; height: 12px; display: inline-block; }
-    .offline-ui #stages-grid button { min-width: 0; overflow: hidden; background: white; border: 2px solid #bae6fd; }
-    .offline-ui #result-stars { display: flex; justify-content: center; gap: 8px; }
-    .offline-ui #result-stars svg { width: 42px; height: 42px; }
-    .offline-ui #upgrade-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-    .offline-ui #upgrade-cards button { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-    .offline-ui #settings-overlay label { display: flex; justify-content: space-between; padding: 10px; }
+    .dolphin-grid > div { padding: 5px 2px; font-size: 11px; font-weight: 800; }
+    .dolphin-dot {
+      display: block; width: 20px; height: 20px; margin: 0 auto 4px; border-radius: 50%;
+      background: var(--dolphin-color); border: 2px solid rgba(15, 40, 70, .6);
+    }
+    .dolphin-dot.classic { --dolphin-color: #2563eb; }
+    .dolphin-dot.turbo { --dolphin-color: #22d3ee; }
+    .dolphin-dot.triple { --dolphin-color: #f472b6; }
+    .dolphin-dot.beluga { --dolphin-color: #fcd34d; }
+    .dolphin-dot.dive { --dolphin-color: #6366f1; }
+    .guide-grid p { margin: 4px 0 0; }
+    #guide-stage-tip, #result-learning {
+      text-align: left; background: #ecfeff; border: 1px solid #a5f3fc;
+      border-radius: 12px; padding: 10px; color: #164e63; font-size: 12px; font-weight: 700;
+    }
+    #settings-overlay label {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-weight: 700;
+    }
+    #settings-overlay input { width: 20px; height: 20px; accent-color: #0284c7; }
+    #stages-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #stages-grid button {
+      min-width: 0; padding: 6px; background: rgba(255,255,255,.9); border: 2px solid #bae6fd;
+      color: #0c4a6e; cursor: pointer; transition: transform .15s;
+    }
+    #stages-grid button:hover { transform: translateY(-2px); border-color: #38bdf8; }
+    #stages-grid .stage-current { background: #e0f2fe; border-color: #38bdf8; box-shadow: 0 3px 7px #bae6fd; }
+    .stage-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+    .stage-record { font-size: 10px; color: #475569; }
+    #stages-grid svg { width: 14px; height: 14px; margin: 2px 1px 0; }
+    #upgrades-view-list { display: grid; gap: 8px; }
+    .upgrade-row { display: flex; align-items: center; gap: 8px; }
+    .upgrade-row p { margin: 3px 0 0; }
+    .upgrade-level { color: #a16207; font-size: 12px; font-weight: 800; }
+    #upgrade-cards button {
+      display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 12px;
+      border-radius: 18px; color: #0c3554; font-size: 12px;
+    }
+    .upgrade-icon { font-size: 28px; }
+    .upgrade-name { font-size: 16px; font-weight: 900; }
+    .upgrade-preview { color: #047857; }
+    #upgrade-loop-banner { margin-bottom: 8px; }
+    #result-badge { margin-bottom: 6px; }
+    #result-badge.result-win { color: #047857; background: #d1fae5; }
+    #result-badge.result-practice { color: #155e75; background: #cffafe; }
+    #result-badge.result-loss { color: #be123c; background: #ffe4e6; }
+    #result-stars { display: flex; justify-content: center; gap: 8px; margin: 10px 0; }
+    #result-stars svg { width: 42px; height: 42px; display: block; }
+    .earned-star { transform: scale(1.1); }
+    .unearned-star { opacity: .3; }
+    .result-scoreboard { display: flex; justify-content: space-around; gap: 10px; font-size: 12px; font-weight: 700; }
+    .result-scoreboard strong { display: block; font-size: 20px; font-weight: 900; }
+    #result-best { color: #a16207; }
+    #btn-result-next { flex: 1.5; }
+    #btn-result-stages { background: none; border: 0; color: #075985; margin-top: 4px; cursor: pointer; }
+    #btn-result-stages:hover { text-decoration: underline; }
     .editor-panel {
       position: fixed; z-index: 25; left: 50%; top: 12px; transform: translateX(-50%);
       width: min(94vw, 900px); max-height: 42vh; overflow-y: auto; padding: 10px;
@@ -243,12 +327,23 @@
     .coop-status { padding: 8px; border-radius: 10px; background: rgba(235,250,255,.94); }
     .coop-mode #hud, .coop-mode #bottom-bar { display: none !important; }
     @media (max-width: 560px) {
-      .offline-ui #stages-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .offline-ui #upgrade-cards { grid-template-columns: 1fr; }
-      .offline-ui #hud { gap: 2px; }
-      .offline-ui #hud > div:first-child { max-width: 50vw; }
-      .offline-ui #hud > div:last-child { gap: 2px; }
-      .offline-ui .hud-pill, .offline-ui .hud-btn { padding: 4px; font-size: 10px; }
+      #hud, .hud-tools { gap: 2px; }
+      .hud-pill, .hud-btn { padding: 4px; font-size: 11px; }
+      #dolphin-select { max-width: 100%; }
+      .editor-header { flex-wrap: wrap; }
+    }
+    @media (min-width: 640px) {
+      #hud { padding: 12px; }
+      .hud-pill, .hud-btn { font-size: 13px; }
+      .hud-tools { gap: 6px; }
+      .hud-tools button { min-width: 36px; min-height: 36px; }
+      .hud-score { min-width: 90px; }
+      .modal-card { padding: 24px; }
+      .modal-card h1 { font-size: 36px; }
+      .modal-card h2 { font-size: 24px; }
+      .guide-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #stages-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      #upgrade-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
   </style>
 </head>
@@ -257,95 +352,95 @@
     <canvas id="game-canvas" role="img" aria-label="돌핀을 새총으로 발사해 연습용 표적과 구조물을 쓰러뜨리는 물리 퍼즐"></canvas>
 
     <!-- Top HUD -->
-    <div id="hud" class="pointer-events-none fixed top-0 left-0 right-0 p-2 sm:p-3.5 flex items-start justify-between gap-2 z-20">
+    <div id="hud">
       <!-- Left: Stage, Loop, Enemies, Ability & Upgrades -->
-      <div class="flex flex-col gap-1.5 pointer-events-auto min-w-0 max-w-[66vw]">
-        <div class="flex items-center gap-1.5 flex-wrap">
-          <button id="btn-stages" class="hud-btn rounded-2xl px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 text-xs sm:text-sm font-extrabold" title="단계 선택">
-            <svg class="w-4 h-4 text-sky-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+      <div class="hud-info">
+        <div class="hud-row">
+          <button id="btn-stages" class="hud-btn" title="단계 선택">
+            <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/>
             </svg>
-            <span id="hud-stage-label" class="whitespace-nowrap">1탄 · 조용한 산호초</span>
+            <span id="hud-stage-label">1탄 · 조용한 산호초</span>
           </button>
-          <div id="hud-loop-badge" class="hidden rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-black bg-amber-400 text-amber-950 border border-amber-200 shadow whitespace-nowrap">
+          <div id="hud-loop-badge" class="hidden">
             루프 2
           </div>
-          <div id="hud-practice" class="hidden rounded-full px-2.5 py-1 text-[11px] font-black bg-cyan-100 text-cyan-900 border border-cyan-300">연습 모드</div>
-          <div id="hud-enemies" class="hud-pill rounded-2xl px-2.5 py-1.5 flex items-center gap-1.5 text-xs sm:text-sm font-extrabold" title="남은 적">
-            <span class="inline-block w-3 h-3 rounded-full bg-amber-400 border-2 border-amber-700"></span>
+          <div id="hud-practice" class="hidden">연습 모드</div>
+          <div id="hud-enemies" class="hud-pill" title="남은 적">
+            <span class="enemy-dot"></span>
             <span id="hud-enemy-count" class="tabular-nums">2</span>
           </div>
-          <div id="hud-wind" class="hidden hud-pill rounded-2xl px-2.5 py-1.5 items-center gap-1 text-[11px] sm:text-xs font-extrabold text-cyan-800" title="해류">
+          <div id="hud-wind" class="hidden hud-pill" title="해류">
             <span id="hud-wind-text">바람 ← 0</span>
           </div>
         </div>
-        <div class="flex items-center gap-1.5 flex-wrap">
-          <div id="ability-badge" class="hud-pill rounded-full px-2.5 py-1 flex items-center gap-1.5 text-[11px] sm:text-xs font-bold transition-opacity duration-300 opacity-0">
-            <span id="ability-dot" class="w-2.5 h-2.5 rounded-full shrink-0"></span>
-            <span id="ability-text" class="truncate max-w-[200px] sm:max-w-none">돌고래</span>
+        <div class="hud-row">
+          <div id="ability-badge" class="hud-pill">
+            <span id="ability-dot"></span>
+            <span id="ability-text">돌고래</span>
           </div>
-          <button id="btn-ability" class="hidden hud-btn rounded-full px-2.5 py-1 text-[11px] font-black text-sky-800" aria-label="돌고래 특수 능력 사용">능력 사용</button>
-          <button id="btn-upgrades-view" class="hidden hud-btn rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-extrabold text-amber-700 flex items-center gap-1" title="적용된 업그레이드 보기">
+          <button id="btn-ability" class="hidden hud-btn" aria-label="돌고래 특수 능력 사용">능력 사용</button>
+          <button id="btn-upgrades-view" class="hidden hud-btn" title="적용된 업그레이드 보기">
             <span>⚡ 강화</span>
             <span id="hud-upgrade-count" class="tabular-nums">0</span>
           </button>
-          <label class="hud-pill rounded-full px-2 py-1 text-[11px] font-bold">
+          <label class="hud-pill">
             돌핀 선택 <select id="dolphin-select" aria-label="다음 발사 돌핀 선택"></select>
           </label>
         </div>
-        <div id="hud-objective" class="hud-pill rounded-xl px-2 py-1 text-[11px] font-bold" aria-live="polite"></div>
-        <div id="hud-history" class="hidden hud-pill rounded-xl px-2 py-1 text-[11px] font-bold">파란 점: 이전 발사의 실제 경로</div>
-        <button id="btn-title-lab" class="ghost-btn w-full rounded-2xl py-2 mt-2 text-xs sm:text-sm font-bold">무제한 탄도 실험실</button>
-        <button id="btn-edit-custom" class="hidden ghost-btn w-full rounded-2xl py-2 text-xs sm:text-sm font-bold">커스텀 레벨 편집</button>
+        <div id="hud-objective" class="hud-pill" aria-live="polite"></div>
+        <div id="hud-history" class="hidden hud-pill">파란 점: 이전 발사의 실제 경로</div>
+        <button id="btn-title-lab" class="ghost-btn">무제한 탄도 실험실</button>
+        <button id="btn-edit-custom" class="hidden ghost-btn">커스텀 레벨 편집</button>
       </div>
 
       <!-- Right: Score & Controls -->
-      <div class="flex items-center gap-1 sm:gap-1.5 pointer-events-auto shrink-0">
-        <div class="hud-pill rounded-2xl px-2.5 sm:px-3 py-1 flex flex-col items-end leading-tight min-w-[68px] sm:min-w-[92px]">
-          <span class="text-[10px] font-bold text-sky-700/80">점수</span>
-          <span id="hud-score" class="text-xs sm:text-base font-black text-sky-950 tabular-nums">0</span>
+      <div class="hud-tools">
+        <div class="hud-pill hud-score">
+          <span>점수</span>
+          <span id="hud-score" class="tabular-nums">0</span>
         </div>
-        <button id="btn-cam" class="hud-btn rounded-2xl p-2" title="새총/요새 보기 전환">
-          <svg class="w-4 h-4 sm:w-5 sm:h-5 text-sky-700" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+        <button id="btn-cam" class="hud-btn" title="새총/요새 보기 전환">
+          <svg fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
             <circle cx="12" cy="12" r="3"/>
           </svg>
         </button>
-        <button id="btn-restart" class="hud-btn rounded-2xl p-2" title="다시하기 (R)">
-          <svg class="w-4 h-4 sm:w-5 sm:h-5 text-sky-700" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+        <button id="btn-restart" class="hud-btn" title="다시하기 (R)">
+          <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
           </svg>
         </button>
-        <button id="btn-sound" class="hud-btn rounded-2xl p-2" title="소리 켜기/끄기">
-          <svg id="icon-sound-on" class="w-4 h-4 sm:w-5 sm:h-5 text-sky-700" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+        <button id="btn-sound" class="hud-btn" title="소리 켜기/끄기">
+          <svg id="icon-sound-on" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
           </svg>
-          <svg id="icon-sound-off" class="w-4 h-4 sm:w-5 sm:h-5 text-slate-400 hidden" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+          <svg id="icon-sound-off" class="hidden" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/>
           </svg>
         </button>
-        <button id="btn-help" class="hud-btn rounded-2xl p-2 text-sm font-black" title="조작법과 물리 실험실" aria-label="도움말">?</button>
-        <button id="btn-settings" class="hud-btn rounded-2xl p-2 text-sm font-black" title="접근성 설정" aria-label="접근성 설정">⚙</button>
+        <button id="btn-help" class="hud-btn" title="조작법과 물리 실험실" aria-label="도움말">?</button>
+        <button id="btn-settings" class="hud-btn" title="접근성 설정" aria-label="접근성 설정">⚙</button>
       </div>
     </div>
 
     <!-- Bottom floating hint / skip button -->
-    <div id="bottom-bar" class="pointer-events-none fixed bottom-3 left-0 right-0 flex justify-center px-3 z-20">
-      <div id="hint-pill" class="hud-pill rounded-full px-4 py-1.5 text-xs sm:text-sm font-bold text-sky-900 text-center transition-opacity duration-500">
+    <div id="bottom-bar">
+      <div id="hint-pill" class="hud-pill">
         돌고래를 뒤로 당겨 발사! · 비행 중 클릭/스페이스로 특수기술 사용
       </div>
-      <div id="physics-panel" class="hidden pointer-events-none fixed left-1/2 bottom-14 -translate-x-1/2 hud-pill rounded-2xl px-3 py-2 text-[11px] sm:text-xs font-bold text-center text-sky-950 shadow-lg" aria-live="off"></div>
-      <button id="btn-next-turn" class="hidden pointer-events-auto hud-btn rounded-full px-4 py-1.5 text-xs sm:text-sm font-extrabold text-sky-800 flex items-center gap-1.5">
+      <div id="physics-panel" class="hidden hud-pill" aria-live="off"></div>
+      <button id="btn-next-turn" class="hidden hud-btn">
         <span>다음 돌고래</span>
         <span>▸</span>
       </button>
     </div>
 
     <!-- Title / Start Overlay -->
-    <div id="title-overlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-sky-950/25 backdrop-blur-[2px]">
-      <div class="modal-card rounded-3xl p-5 sm:p-7 max-w-md w-full text-center animate-pop">
-        <div class="inline-flex items-center justify-center mb-1.5 animate-float">
-          <svg class="w-24 h-20" viewBox="0 0 120 90" fill="none">
+    <div id="title-overlay" class="modal-overlay">
+      <div class="modal-card animate-pop">
+        <div class="animate-float">
+          <svg viewBox="0 0 120 90" fill="none">
             <ellipse cx="62" cy="52" rx="34" ry="20" fill="#2563eb" stroke="#1e3a8a" stroke-width="3"/>
             <path d="M56 32 C60 16, 74 16, 70 33" fill="#2563eb" stroke="#1e3a8a" stroke-width="3" stroke-linejoin="round"/>
             <path d="M30 50 C14 38, 12 46, 22 52 C12 58, 15 68, 30 56" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="3" stroke-linejoin="round"/>
@@ -360,47 +455,47 @@
             <circle cx="24" cy="28" r="3" fill="#7dd3fc" opacity="0.85"/>
           </svg>
         </div>
-        <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-sky-950 mb-1">앵그리 돌핀</h1>
-        <p class="text-xs sm:text-sm font-semibold text-sky-700 mb-3.5">산호초를 지키는 돌핀 팀의 물리 퍼즐 모험! 표적은 실제 생물이 아닌 연습용 로봇이에요.</p>
+        <h1>앵그리 돌핀</h1>
+        <p>산호초를 지키는 돌핀 팀의 물리 퍼즐 모험! 표적은 실제 생물이 아닌 연습용 로봇이에요.</p>
 
-        <div class="grid grid-cols-5 gap-1.5 mb-3.5 text-[10px] sm:text-xs font-bold text-sky-900">
-          <div class="bg-white/80 rounded-xl py-1.5 px-1 border border-sky-100">
-            <div class="w-5 h-5 rounded-full bg-blue-600 mx-auto mb-1 border-2 border-blue-900"></div>
+        <div class="dolphin-grid">
+          <div>
+            <div class="dolphin-dot classic"></div>
             기본
           </div>
-          <div class="bg-white/80 rounded-xl py-1.5 px-1 border border-sky-100">
-            <div class="w-5 h-5 rounded-full bg-cyan-400 mx-auto mb-1 border-2 border-cyan-700"></div>
+          <div>
+            <div class="dolphin-dot turbo"></div>
             제트
           </div>
-          <div class="bg-white/80 rounded-xl py-1.5 px-1 border border-sky-100">
-            <div class="w-5 h-5 rounded-full bg-pink-400 mx-auto mb-1 border-2 border-pink-700"></div>
+          <div>
+            <div class="dolphin-dot triple"></div>
             3분신
           </div>
-          <div class="bg-white/80 rounded-xl py-1.5 px-1 border border-sky-100">
-            <div class="w-5 h-5 rounded-full bg-amber-300 mx-auto mb-1 border-2 border-amber-600"></div>
+          <div>
+            <div class="dolphin-dot beluga"></div>
             음파폭발
           </div>
-          <div class="bg-white/80 rounded-xl py-1.5 px-1 border border-sky-100">
-            <div class="w-5 h-5 rounded-full bg-indigo-500 mx-auto mb-1 border-2 border-indigo-800"></div>
+          <div>
+            <div class="dolphin-dot dive"></div>
             급강하
           </div>
         </div>
 
-        <button id="btn-play" class="primary-btn w-full rounded-2xl py-3.5 text-lg font-black tracking-wide mb-2">
+        <button id="btn-play" class="primary-btn full-button">
           게임 시작하기
         </button>
-        <div class="flex gap-2">
-          <button id="btn-title-stages" class="ghost-btn flex-1 rounded-2xl py-2 text-xs sm:text-sm font-bold">
+        <div class="modal-actions">
+          <button id="btn-title-stages" class="ghost-btn">
             단계 선택 (총 20탄)
           </button>
-          <button id="btn-title-continue" class="hidden gold-btn flex-1 rounded-2xl py-2 text-xs sm:text-sm font-black">
+          <button id="btn-title-continue" class="hidden gold-btn">
             이어하기
           </button>
         </div>
-        <button id="btn-title-editor" class="ghost-btn w-full rounded-2xl py-2 mt-2 text-xs sm:text-sm font-bold">
+        <button id="btn-title-editor" class="ghost-btn full-button">
           나만의 레벨 만들기
         </button>
-        <button id="btn-title-coop" class="ghost-btn w-full rounded-2xl py-2 mt-2 text-xs sm:text-sm font-bold">
+        <button id="btn-title-coop" class="ghost-btn full-button">
           🌐 두 태블릿 협동 플레이
         </button>
       </div>
@@ -479,123 +574,120 @@
       <svg viewBox="0 0 40 40"><path d="M4 23 19 7q3-3 6 0l11 11q3 3 0 6L23 37H13z" fill="#fb7185" stroke="#fff" stroke-width="2"/><path d="m8 27 9-9 12 12-6 7H13z" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/></svg>
     </div>
 
-    <div id="guide-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-sky-950/45 backdrop-blur-sm">
-      <section class="modal-card rounded-3xl p-5 sm:p-7 max-w-xl w-full max-h-[90vh] overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="guide-title">
-        <div class="flex items-center justify-between gap-3 mb-3">
-          <h2 id="guide-title" class="text-xl sm:text-2xl font-black text-sky-950">조작법 & 물리 실험실</h2>
-          <button id="btn-close-guide" class="ghost-btn rounded-xl px-3 py-2 text-xs font-extrabold">닫기</button>
+    <div id="guide-overlay" class="hidden modal-overlay">
+      <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+        <div class="modal-header">
+          <h2 id="guide-title">조작법 & 물리 실험실</h2>
+          <button id="btn-close-guide" class="ghost-btn">닫기</button>
         </div>
-        <div class="grid sm:grid-cols-2 gap-3 text-sm">
-          <div class="bg-white/85 rounded-2xl p-3 border border-sky-100">
-            <h3 class="font-black text-sky-900 mb-1">조작</h3>
-            <p class="font-semibold text-sky-800">돌핀을 반대 방향으로 당겼다 놓으면 발사돼요. 날아가는 동안 화면을 누르거나 스페이스바를 눌러 능력을 사용하세요. 한 손가락 드래그로 이동하고 두 손가락을 모으거나 벌려 확대·축소할 수 있어요. 마우스 휠로도 이동할 수 있어요.</p>
+        <div class="guide-grid">
+          <div>
+            <h3>조작</h3>
+            <p>돌핀을 반대 방향으로 당겼다 놓으면 발사돼요. 날아가는 동안 화면을 누르거나 스페이스바를 눌러 능력을 사용하세요. 한 손가락 드래그로 이동하고 두 손가락을 모으거나 벌려 확대·축소할 수 있어요. 마우스 휠로도 이동할 수 있어요.</p>
           </div>
-          <div class="bg-white/85 rounded-2xl p-3 border border-sky-100">
-            <h3 class="font-black text-sky-900 mb-1">탄도 실험</h3>
-            <p class="font-semibold text-sky-800">당기는 거리와 방향이 초기 속도와 각도를 바꿔요. 물속에서 적용되는 유효 중력은 경로를 아래로 휘게 하고, 루프의 해류는 수평 이동에 영향을 줍니다. 조준 중 속도·각도·예상 사거리를 비교해 보세요.</p>
+          <div>
+            <h3>탄도 실험</h3>
+            <p>당기는 거리와 방향이 초기 속도와 각도를 바꿔요. 물속에서 적용되는 유효 중력은 경로를 아래로 휘게 하고, 루프의 해류는 수평 이동에 영향을 줍니다. 조준 중 속도·각도·예상 사거리를 비교해 보세요.</p>
           </div>
-          <div class="bg-white/85 rounded-2xl p-3 border border-sky-100">
-            <h3 class="font-black text-sky-900 mb-1">재료와 충돌</h3>
-            <p class="font-semibold text-sky-800">유리는 약하고 가벼우며, 유목은 중간, 산호석은 단단하고 무거워요. 빠르게 부딪히거나 구조물의 받침을 무너뜨리면 연쇄 붕괴를 만들 수 있어요.</p>
+          <div>
+            <h3>재료와 충돌</h3>
+            <p>유리는 약하고 가벼우며, 유목은 중간, 산호석은 단단하고 무거워요. 빠르게 부딪히거나 구조물의 받침을 무너뜨리면 연쇄 붕괴를 만들 수 있어요.</p>
           </div>
-          <div class="bg-white/85 rounded-2xl p-3 border border-sky-100">
-            <h3 class="font-black text-sky-900 mb-1">바다 지키기</h3>
-            <p class="font-semibold text-sky-800">표적은 병, 캔, 비닐 등 해양 쓰레기 모양의 연습용 로봇이에요. 진짜 바다 생물과 산호는 소중히 지켜 주세요!</p>
+          <div>
+            <h3>바다 지키기</h3>
+            <p>표적은 병, 캔, 비닐 등 해양 쓰레기 모양의 연습용 로봇이에요. 진짜 바다 생물과 산호는 소중히 지켜 주세요!</p>
           </div>
         </div>
-        <p id="guide-stage-tip" class="mt-3 rounded-2xl bg-cyan-50 border border-cyan-200 p-3 text-sm font-bold text-cyan-950"></p>
-        <button id="btn-guide-lab" class="primary-btn w-full rounded-2xl py-3 mt-3 font-black">현재 단계 무제한 실험하기</button>
+        <p id="guide-stage-tip"></p>
+        <button id="btn-guide-lab" class="primary-btn full-button">현재 단계 무제한 실험하기</button>
       </section>
     </div>
 
-    <div id="settings-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-sky-950/45 backdrop-blur-sm">
-      <section class="modal-card rounded-3xl p-5 sm:p-7 max-w-md w-full" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-        <div class="flex items-center justify-between mb-4">
-          <h2 id="settings-title" class="text-xl font-black text-sky-950">접근성 설정</h2>
-          <button id="btn-close-settings" class="ghost-btn rounded-xl px-3 py-2 text-xs font-extrabold">닫기</button>
+    <div id="settings-overlay" class="hidden modal-overlay">
+      <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="modal-header">
+          <h2 id="settings-title">접근성 설정</h2>
+          <button id="btn-close-settings" class="ghost-btn">닫기</button>
         </div>
-        <label class="flex items-center justify-between gap-3 bg-white/85 rounded-2xl p-3 mb-2 font-bold text-sky-900">
-          <span>화면 흔들림 사용</span><input id="setting-shake" type="checkbox" class="w-5 h-5 accent-sky-600">
+        <label>
+          <span>화면 흔들림 사용</span><input id="setting-shake" type="checkbox">
         </label>
-        <label class="flex items-center justify-between gap-3 bg-white/85 rounded-2xl p-3 mb-2 font-bold text-sky-900">
-          <span>움직임 줄이기</span><input id="setting-motion" type="checkbox" class="w-5 h-5 accent-sky-600">
+        <label>
+          <span>움직임 줄이기</span><input id="setting-motion" type="checkbox">
         </label>
-        <label class="flex items-center justify-between gap-3 bg-white/85 rounded-2xl p-3 font-bold text-sky-900">
-          <span>효과음 사용</span><input id="setting-effects" type="checkbox" class="w-5 h-5 accent-sky-600">
+        <label>
+          <span>효과음 사용</span><input id="setting-effects" type="checkbox">
         </label>
-        <label class="flex items-center justify-between gap-3 bg-white/85 rounded-2xl p-3 mt-2 font-bold text-sky-900">
-          <span>잔잔한 배경음 사용</span><input id="setting-music" type="checkbox" class="w-5 h-5 accent-sky-600">
+        <label>
+          <span>잔잔한 배경음 사용</span><input id="setting-music" type="checkbox">
         </label>
-        <p class="text-xs font-semibold text-sky-700 mt-3">키보드: 스페이스바 능력 사용 · R 현재 단계 다시 시작</p>
+        <p>키보드: 스페이스바 능력 사용 · R 현재 단계 다시 시작</p>
       </section>
     </div>
 
     <!-- Stage Select Modal -->
-    <div id="stages-overlay" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-sky-950/35 backdrop-blur-sm">
-      <div class="modal-card rounded-3xl p-5 sm:p-6 max-w-xl w-full max-h-[90vh] overflow-y-auto animate-pop">
-        <div class="flex items-center justify-between gap-2 mb-3">
+    <div id="stages-overlay" class="hidden modal-overlay">
+      <div class="modal-card animate-pop">
+        <div class="modal-header">
           <div>
-            <h2 class="text-xl sm:text-2xl font-black text-sky-950">단계 선택</h2>
-            <p id="stages-loop-info" class="text-xs font-bold text-sky-700">현재 루프 1 · 최고 루프 1</p>
+            <h2>단계 선택</h2>
+            <p id="stages-loop-info">현재 루프 1 · 최고 루프 1</p>
           </div>
-          <div class="flex items-center gap-1.5">
-            <button id="btn-reset-run" class="ghost-btn rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold text-rose-600" title="업그레이드 및 루프 1부터 새로 시작">새 도전</button>
-            <button id="btn-close-stages" class="ghost-btn rounded-xl px-3 py-1.5 text-xs font-extrabold">닫기</button>
+          <div class="modal-actions">
+            <button id="btn-reset-run" class="ghost-btn" title="업그레이드 및 루프 1부터 새로 시작">새 도전</button>
+            <button id="btn-close-stages" class="ghost-btn">닫기</button>
           </div>
         </div>
-        <div id="stages-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5"></div>
+        <div id="stages-grid"></div>
       </div>
     </div>
 
     <!-- Active Upgrades Viewer Modal -->
-    <div id="upgrades-view-overlay" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-sky-950/35 backdrop-blur-sm">
-      <div class="modal-card rounded-3xl p-5 sm:p-6 max-w-md w-full animate-pop">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-xl font-black text-sky-950">내 돌핀 강화 현황</h2>
-          <button id="btn-close-upgrades-view" class="ghost-btn rounded-xl px-3 py-1.5 text-xs font-extrabold">닫기</button>
+    <div id="upgrades-view-overlay" class="hidden modal-overlay">
+      <div class="modal-card animate-pop">
+        <div class="modal-header">
+          <h2>내 돌핀 강화 현황</h2>
+          <button id="btn-close-upgrades-view" class="ghost-btn">닫기</button>
         </div>
-        <div id="upgrades-view-list" class="space-y-2 max-h-[60vh] overflow-y-auto"></div>
+        <div id="upgrades-view-list"></div>
       </div>
     </div>
 
     <!-- Upgrade Picker Modal (Between Stages!) -->
-    <div id="upgrade-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-sky-950/45 backdrop-blur-sm">
-      <div class="modal-card rounded-3xl p-5 sm:p-7 max-w-2xl w-full text-center animate-pop max-h-[92vh] overflow-y-auto">
-        <div id="upgrade-loop-banner" class="hidden inline-block rounded-full px-3.5 py-1 text-xs font-black bg-amber-300 text-amber-950 border border-amber-500 mb-2">
+    <div id="upgrade-overlay" class="hidden modal-overlay">
+      <div class="modal-card animate-pop">
+        <div id="upgrade-loop-banner" class="hidden">
           🎉 루프 1 제패! 루프 2 난이도 상승!
         </div>
-        <h2 id="upgrade-title" class="text-2xl sm:text-3xl font-black text-sky-950 mb-1">돌핀 업그레이드 선택!</h2>
-        <p id="upgrade-description" class="text-xs sm:text-sm font-bold text-sky-700 mb-5">강화할 능력 하나를 고르면 다음 단계에 바로 적용됩니다</p>
-        <div id="upgrade-cards" class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-2"></div>
+        <h2 id="upgrade-title">돌핀 업그레이드 선택!</h2>
+        <p id="upgrade-description">강화할 능력 하나를 고르면 다음 단계에 바로 적용됩니다</p>
+        <div id="upgrade-cards"></div>
         <div id="upgrade-max-message" class="hidden">
-          <button id="btn-upgrade-max-next" type="button" class="gold-btn rounded-2xl px-6 py-3 text-sm font-black">다음 단계 ▸</button>
+          <button id="btn-upgrade-max-next" type="button" class="gold-btn">다음 단계 ▸</button>
         </div>
       </div>
     </div>
 
     <!-- Result Modal (Victory / Defeat) -->
-    <div id="result-overlay" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-sky-950/35 backdrop-blur-sm">
-      <div class="modal-card rounded-3xl p-6 sm:p-7 max-w-sm w-full text-center animate-pop">
-        <div id="result-badge" class="inline-block rounded-full px-3 py-1 text-xs font-extrabold mb-2"></div>
-        <h2 id="result-title" class="text-2xl sm:text-3xl font-black text-sky-950 mb-3">클리어!</h2>
-        <div id="result-stars" class="flex justify-center gap-2 mb-4"></div>
-        <div class="bg-white/80 border border-sky-100 rounded-2xl p-3.5 mb-5 flex justify-around">
+    <div id="result-overlay" class="hidden modal-overlay">
+      <div class="modal-card animate-pop">
+        <div id="result-badge"></div>
+        <h2 id="result-title">클리어!</h2>
+        <div id="result-stars"></div>
+        <div class="result-scoreboard tabular-nums">
           <div>
-            <div class="text-[11px] font-bold text-sky-700">이번 점수</div>
-            <div id="result-score" class="text-xl font-black text-sky-950 tabular-nums">0</div>
+            이번 점수<strong id="result-score">0</strong>
           </div>
-          <div id="result-learning" class="bg-cyan-50 border border-cyan-200 rounded-2xl p-3 mb-4 text-left text-xs font-bold text-cyan-950"></div>
-          <div class="w-px bg-sky-200"></div>
           <div>
-            <div class="text-[11px] font-bold text-amber-700">최고 점수</div>
-            <div id="result-best" class="text-xl font-black text-amber-600 tabular-nums">0</div>
+            최고 점수<strong id="result-best">0</strong>
           </div>
         </div>
-        <div class="flex gap-2">
-          <button id="btn-result-retry" class="ghost-btn flex-1 rounded-2xl py-3 text-sm font-extrabold">다시하기</button>
-          <button id="btn-result-next" class="primary-btn flex-[1.5] rounded-2xl py-3 text-sm font-black">강화 &amp; 다음</button>
+        <p id="result-learning"></p>
+        <div class="modal-actions">
+          <button id="btn-result-retry" class="ghost-btn">다시하기</button>
+          <button id="btn-result-next" class="primary-btn">강화 &amp; 다음</button>
         </div>
-        <button id="btn-result-stages" class="mt-2.5 text-xs font-bold text-sky-700 hover:underline cursor-pointer">단계 목록 보기</button>
+        <button id="btn-result-stages">단계 목록 보기</button>
       </div>
     </div>
   </div>
@@ -1971,6 +2063,12 @@
     };
   }
 
+  function uniqueEditorId(base, reserved) {
+    let id = base;
+    for (let suffix = 2; reserved.has(id); suffix++) id = `${base}-${suffix}`;
+    return id;
+  }
+
   function normalizeEditorDraft(value) {
     if (!value || typeof value !== 'object' || value.version !== 1 ||
         !Array.isArray(value.terrain) || !Array.isArray(value.objects)) {
@@ -1996,16 +2094,19 @@
 
     const materials = new Set(['wood', 'ice', 'stone', 'steel', 'tnt']);
     const debris = new Set(['bottle', 'can', 'bag']);
-    const ids = new Set();
+    const requestedIds = value.objects.map(raw =>
+      typeof raw?.id === 'string' && raw.id.length > 0 && raw.id.length <= 80 ? raw.id : null);
+    const reserved = new Set(requestedIds);
+    const used = new Set();
     const objects = value.objects.map((raw, index) => {
       if (!raw || typeof raw !== 'object' || !['block', 'target', 'jelly'].includes(raw.type)) {
         throw new Error(`오브젝트 ${index + 1}의 종류가 올바르지 않습니다.`);
       }
-      const item = {
-        id: typeof raw.id === 'string' && raw.id.length <= 80 ? raw.id : `object-${index + 1}`,
-        type: raw.type,
-        x: Number(raw.x), y: Number(raw.y)
-      };
+      const requested = requestedIds[index];
+      const id = requested && !used.has(requested) ? requested : uniqueEditorId(`object-${index + 1}`, reserved);
+      reserved.add(id);
+      used.add(id);
+      const item = { id, type: raw.type, x: Number(raw.x), y: Number(raw.y) };
       if (!Number.isFinite(item.x) || !Number.isFinite(item.y)) {
         throw new Error(`오브젝트 ${index + 1}의 좌표가 올바르지 않습니다.`);
       }
@@ -2021,8 +2122,6 @@
       } else {
         item.axis = raw.axis === 'y' ? 'y' : 'x';
       }
-      if (!item.id || ids.has(item.id)) item.id = `object-${index + 1}`;
-      ids.add(item.id);
       return item;
     });
     if (value.targetRadius !== undefined && value.targetRadius !== TARGET_RADIUS) {
@@ -2278,7 +2377,8 @@
     const object = editorItemForTool(tool);
     if (!object) return;
     const item = editorPosition(object, world.x, world.y);
-    item.id = `custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    item.id = uniqueEditorId(`custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      new Set(editorDraft.objects.map(object => object.id)));
     if (!editorPositionAvailable(item)) {
       setEditorStatus('다른 오브젝트와 겹쳐 배치할 수 없습니다.', true);
       return;
@@ -2512,11 +2612,9 @@
 
     if (stageMeta && stageMeta.windX < 0) {
       hudWind.classList.remove('hidden');
-      hudWind.classList.add('flex');
       hudWindText.textContent = `해류 ← ${Math.abs(Math.round(stageMeta.windX))}`;
     } else {
       hudWind.classList.add('hidden');
-      hudWind.classList.remove('flex');
     }
 
     const upCount = totalUpgradeCount();
@@ -2646,6 +2744,106 @@
   const COOP_NAMES = ['양쪽 산호 요새', '세 갈래 해저 협곡', '가운데 난파선',
     '쌍둥이 암초 정원', '깊은 바다 다리', '산호섬 삼중 요새'];
   const COOP_SYNC_MS = 100;
+  const COOP_MAX_ACTIONS = 40;
+  const COOP_MAX_COORD = 10000;
+
+  // Keep the co-op wire schema in sync with the relay's validators.
+  const coopInteger = (low, high = Number.MAX_SAFE_INTEGER) =>
+    value => Number.isSafeInteger(value) && value >= low && value <= high;
+  const coopNumber = (low, high) => value => Number.isFinite(value) && value >= low && value <= high;
+  const coopChoice = (...values) => value => values.includes(value);
+  const coopArray = (check, high, low = 0) =>
+    value => Array.isArray(value) && value.length <= high && value.length >= low && value.every(check);
+  const coopOwn = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
+  function coopRecord(required, optional = {}) {
+    const fields = new Set([...Object.keys(required), ...Object.keys(optional)]);
+    const checks = Object.entries(required);
+    const extra = Object.entries(optional);
+    return value => value !== null && typeof value === 'object' && !Array.isArray(value) &&
+      Object.keys(value).every(key => fields.has(key)) &&
+      checks.every(([key, check]) => coopOwn(value, key) && check(value[key])) &&
+      extra.every(([key, check]) => !coopOwn(value, key) || check(value[key]));
+  }
+  const coopPositiveId = coopInteger(1);
+  const coopCursor = coopInteger(0);
+  const coopPlayer = coopInteger(1, 2);
+  const coopCoordinate = coopNumber(-COOP_MAX_COORD, COOP_MAX_COORD);
+  const coopDimension = coopNumber(1, 512);
+  const coopUnit = coopNumber(0, 1);
+  const coopElapsed = coopNumber(0, 1000000000);
+  const coopPoint = coopRecord({ x: coopCoordinate, y: coopCoordinate });
+  const coopBoolean = value => typeof value === 'boolean';
+  const coopEditorId = value => typeof value === 'string' && value.length > 0 &&
+    value.length <= 80 && !/[^\x20-\x7e]/.test(value);
+  const coopAim = value => value === null || coopPoint(value);
+  const coopTrail = coopArray(coopRecord({ x: coopCoordinate, y: coopCoordinate, r: coopDimension }), 26);
+  const coopMagnitude = coopNumber(-1000000, 1000000);
+  const coopSize = coopNumber(0, 512);
+  const coopBodyFields = {
+    id: coopPositiveId, x: coopCoordinate, y: coopCoordinate,
+    vx: coopMagnitude, vy: coopMagnitude, va: coopMagnitude, angle: coopMagnitude, hp: coopMagnitude,
+    w: coopSize, h: coopSize, r: coopSize,
+    mass: coopNumber(0, 1000), invMass: coopNumber(0, 1000),
+    inertia: coopNumber(0, 100000000), invInertia: coopNumber(0, 1000),
+    friction: coopUnit, restitution: coopUnit, maxHp: coopNumber(1, 1000000),
+    indestructible: coopBoolean, isStatic: coopBoolean, sleeping: coopBoolean, dead: coopBoolean,
+    abilityUsed: coopBoolean, isActiveDolphin: coopBoolean, hasHit: coopBoolean,
+    sleepTimer: coopElapsed, age: coopElapsed, hurtTimer: coopNumber(-1, 1), blinkTimer: coopNumber(-1, 8),
+    spinBoost: coopNumber(0, 1000), impactFlash: coopUnit
+  };
+  function coopBody(kind, shape, material, extra = {}, optional = {}) {
+    const check = coopRecord({
+      ...coopBodyFields, kind: coopChoice(kind), shape: coopChoice(shape), material,
+      enemyType: coopChoice(null), dolphinType: coopChoice(null),
+      trail: kind === 'dolphin' ? coopTrail : coopArray(coopPoint, 0),
+      ...extra
+    }, optional);
+    return value => {
+      if (!check(value)) return false;
+      const { w, h, r, mass, invMass, inertia, invInertia, isStatic } = value;
+      if (shape === 'box' ? (w < 1 || h < 1 || r !== 0) : (r < 1 || w !== 0 || h !== 0)) return false;
+      return isStatic ? mass === 0 && invMass === 0 && inertia === 0 && invInertia === 0 :
+        Math.abs(mass * invMass - 1) < 1e-6 && Math.abs(inertia * invInertia - 1) < 1e-6;
+    };
+  }
+  const coopTerrainX = coopNumber(-400, SEA_EDGE_X), coopTerrainY = coopNumber(300, 1020);
+  const coopTerrain = coopArray((point, index, points) => Array.isArray(point) && point.length === 2 &&
+    coopTerrainX(point[0]) && coopTerrainY(point[1]) && (!index || point[0] - points[index - 1][0] >= 1), 32, 2);
+  const validCoopSnapshot = coopRecord({
+    stage: coopInteger(0, COOP_NAMES.length - 1), epoch: coopPositiveId, phase: coopChoice('coop', 'coop-won'),
+    turn: coopPlayer, shotId: coopCursor, busy: coopBoolean, levelElapsed: coopElapsed, score: coopCursor,
+    aims: coopRecord({ 1: coopAim, 2: coopAim }),
+    terrain: value => coopTerrain(value) && value[0][0] === -400 && value[value.length - 1][0] === SEA_EDGE_X,
+    blocks: coopArray(coopBody('block', 'box', coopChoice('wood', 'ice', 'stone', 'steel', 'tnt'),
+      { editorId: coopEditorId }, { mechanism: coopChoice('reef') }), 40),
+    enemies: coopArray(coopBody('enemy', 'circle', coopChoice('wood'),
+      { enemyType: coopChoice('puffer'), editorId: coopEditorId, debrisType: coopChoice('bottle', 'can', 'bag') }), 20),
+    boulders: coopArray(coopBody('boulder', 'circle', coopChoice('boulder')), 8),
+    clams: coopArray(coopPoint, 0),
+    flyingDolphins: coopArray(coopBody('dolphin', 'circle', coopChoice('wood'),
+      { dolphinType: coopChoice('classic', 'turbo'), coopPlayer }), 1),
+    jellies: coopArray(coopRecord({
+      kind: coopChoice('jelly'), x: coopCoordinate, y: coopCoordinate, baseX: coopCoordinate, baseY: coopCoordinate,
+      r: coopDimension, nx: coopNumber(-1, 1), ny: coopNumber(-1, 1), power: coopNumber(1, 3000),
+      squash: coopUnit, phase: coopNumber(0, 7), axis: coopChoice('x', 'y'), range: coopNumber(0, 256),
+      editorId: coopEditorId
+    }), 8),
+    geysers: coopArray(coopRecord({
+      x: coopCoordinate, w: coopDimension, bottomY: coopCoordinate, topY: coopCoordinate,
+      height: coopDimension, forceY: coopNumber(-3000, 0), forceX: coopNumber(-3000, 3000)
+    }), 8)
+  });
+  const validCoopBatch = coopArray(coopRecord({
+    id: coopPositiveId, type: coopChoice('down', 'move', 'up', 'cancel', 'next'),
+    epoch: coopPositiveId, shotId: coopCursor, x: coopCoordinate, y: coopCoordinate
+  }), COOP_MAX_ACTIONS);
+
+  function createCoopSession(data) {
+    return {
+      ...data, peer: false, actions: [], seq: 0, guestGeneration: 0, ack: 0,
+      actionId: 0, sentActionId: 0, failures: 0, timer: null
+    };
+  }
 
   function coopLayout(index) {
     const objects = [];
@@ -2769,9 +2967,8 @@
     coop.stage = index; coop.epoch = (coop.epoch || 0) + 1; coop.aims = { 1: null, 2: null };
     coop.cooldowns = { 1: 0, 2: 0 }; coop.clearTimer = 0;
     coop.turn = 1; coop.shotId = 0; coop.busy = false; coop.shotElapsed = 0;
-    coop.localAim = null; coop.synced = false; coop.pendingShot = false;
-    coop.pointerId = null; coop.actions = [];
-    coop.playback = null;
+    coop.localAim = null; coop.synced = false; coop.pendingShot = null;
+    coop.pointerId = null;
     introActive = false; userOffsetY = null; camZoom = minCamZoom();
     camX = clampCam((WORLD_W - getVisibleWorldW()) / 2); targetCamX = camX;
     phase = 'coop';
@@ -2826,7 +3023,6 @@
         });
         dolphin.angle = Math.atan2(dolphin.vy, dolphin.vx);
         dolphin.coopPlayer = player;
-        dolphin.coopLaunch = { time: performance.now(), x: dolphin.x, y: dolphin.y, angle: dolphin.angle };
         flyingDolphins.push(dolphin);
         coop.cooldowns[player] = 0.7;
         coop.busy = true; coop.shotElapsed = 0; coop.shotId++;
@@ -2838,7 +3034,7 @@
 
   function coopSnapshot() {
     return {
-      stage: coop.stage, epoch: coop.epoch, sentAt: performance.now(), phase, aims: coop.aims,
+      stage: coop.stage, epoch: coop.epoch, phase, aims: coop.aims,
       turn: coop.turn, shotId: coop.shotId, busy: coop.busy, levelElapsed,
       blocks, enemies, boulders, jellies, geysers, clams, flyingDolphins,
       terrain: terrainPts, score
@@ -2846,28 +3042,21 @@
   }
 
   function applyCoopSnapshot(snapshot) {
-    if (!snapshot || !Number.isInteger(snapshot.epoch) || !Number.isInteger(snapshot.stage) || snapshot.stage < 0 ||
-        snapshot.stage >= COOP_NAMES.length || !['coop', 'coop-won'].includes(snapshot.phase) ||
-        !Array.isArray(snapshot.blocks) || !Array.isArray(snapshot.enemies) ||
-        !Array.isArray(snapshot.boulders) || !Array.isArray(snapshot.jellies) ||
-        !Array.isArray(snapshot.geysers) || !Array.isArray(snapshot.clams) ||
-        !Array.isArray(snapshot.flyingDolphins) || !Array.isArray(snapshot.terrain) || !snapshot.aims ||
-        ![1, 2].includes(snapshot.turn) || !Number.isInteger(snapshot.shotId) ||
-        typeof snapshot.busy !== 'boolean' || !Number.isFinite(snapshot.levelElapsed)) {
+    if (!validCoopSnapshot(snapshot)) {
       throw new Error('호스트의 게임 상태가 올바르지 않습니다.');
     }
+    if (snapshot.epoch < coop.epoch || (snapshot.epoch === coop.epoch && snapshot.shotId < coop.shotId)) return;
     const changedStage = coop.epoch !== snapshot.epoch || coop.stage !== snapshot.stage;
-    const reconcile = changedStage || !coop.synced || snapshot.shotId !== coop.shotId ||
-      snapshot.busy !== coop.busy || snapshot.phase !== phase;
-    if (changedStage) {
-      coop.actions = []; coop.pointerId = null; coop.localAim = null;
+    const changedTurn = changedStage || snapshot.shotId !== coop.shotId ||
+      snapshot.busy !== coop.busy || snapshot.phase !== phase || snapshot.turn !== coop.turn;
+    if (changedTurn) {
+      coop.pointerId = null; coop.localAim = null; coop.pendingShot = null;
     }
-    coop.playback = null;
+    const reconcile = changedTurn || !coop.synced;
     coop.stage = snapshot.stage; coop.epoch = snapshot.epoch; coop.turn = snapshot.turn;
     coop.shotId = snapshot.shotId; coop.busy = snapshot.busy; coop.synced = true;
     phase = snapshot.phase; coop.aims = snapshot.aims;
     if (!reconcile) return;
-    coop.localAim = null; coop.pendingShot = false;
     levelElapsed = snapshot.levelElapsed;
     blocks = snapshot.blocks; enemies = snapshot.enemies;
     boulders = snapshot.boulders; jellies = snapshot.jellies;
@@ -2883,53 +3072,128 @@
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload), signal: controller.signal
       });
-      const text = await response.text();
       let data;
-      try { data = JSON.parse(text); }
-      catch { throw new Error('협동 서버에 연결해 게임 페이지를 열어 주세요.'); }
-      if (!response.ok) throw new Error(data.error || `서버 오류 (${response.status})`);
+      try {
+        const text = await response.text();
+        if (text.length > 256000) throw new Error();
+        data = JSON.parse(text);
+      } catch {
+        if (response.ok) throw new Error('협동 서버에 연결해 게임 페이지를 열어 주세요.');
+      }
+      if (!response.ok) {
+        const message = typeof data?.error === 'string' && data.error ? data.error : `서버 오류 (${response.status})`;
+        throw Object.assign(new Error(message), { status: response.status });
+      }
       return data;
     } finally { clearTimeout(timeout); }
+  }
+
+  function queueCoopAction(session, action) {
+    const last = session.actions[session.actions.length - 1];
+    if (action.type === 'move') {
+      // A sent ID is immutable, even when its response was lost. Keep room for a release.
+      if (last?.type === 'move' && last.id > session.sentActionId &&
+          action.epoch === last.epoch && action.shotId === last.shotId) {
+        Object.assign(last, action);
+        return last;
+      }
+      if (session.actions.length >= COOP_MAX_ACTIONS - 1) return null;
+    }
+    if (session.actions.length >= COOP_MAX_ACTIONS || session.actionId === Number.MAX_SAFE_INTEGER) return null;
+    const queued = { ...action, id: ++session.actionId };
+    session.actions.push(queued);
+    return queued;
+  }
+
+  function interruptCoopAim(session) {
+    if (session.player === 1) session.aims[1] = null;
+    else if (session.localAim) {
+      queueCoopAction(session, { type: 'cancel', x: 0, y: 0, epoch: session.epoch, shotId: session.shotId });
+      session.localAim = null;
+    }
+    session.pointerId = null;
+  }
+
+  function processHostResponse(session, data) {
+    if (!coopCursor(data.guestGeneration) || !validCoopBatch(data.actions) || (!data.peer && data.actions.length)) {
+      throw new Error('조작 데이터가 올바르지 않습니다.');
+    }
+    if (data.guestGeneration < session.guestGeneration) return;
+    const newGuest = data.guestGeneration !== session.guestGeneration;
+    const actions = data.actions.filter(action => newGuest || action.id > session.ack);
+    const ack = newGuest ? 0 : session.ack;
+    if (!actions.every((action, index) => action.id === ack + index + 1)) {
+      throw new Error('조작 요청 순서가 올바르지 않습니다.');
+    }
+    if (newGuest) {
+      session.guestGeneration = data.guestGeneration;
+      session.aims[2] = null;
+      session.ack = 0;
+    }
+    session.peer = data.peer;
+    if (!session.peer) interruptCoopAim(session);
+    for (const action of actions) {
+      if (action.epoch === session.epoch && action.shotId === session.shotId) {
+        if (action.type === 'next') {
+          if (phase === 'coop-won') startCoopStage((session.stage + 1) % COOP_NAMES.length);
+        } else applyCoopAction(2, action);
+      }
+      // A stale or rejected gesture is still consumed, so the guest can aim again.
+      session.ack = action.id;
+    }
+  }
+
+  function processGuestResponse(session, data) {
+    if (!coopCursor(data.ack) || data.ack > session.sentActionId || (data.snapshot === null && data.ack > 0)) {
+      throw new Error('조작 확인 번호가 올바르지 않습니다.');
+    }
+    if (data.ack < session.ack) return;
+    if (!session.peer) session.synced = false;
+    if (data.snapshot !== null) applyCoopSnapshot(data.snapshot);
+    session.peer = data.peer;
+    if (!session.peer) interruptCoopAim(session);
+    session.actions.splice(0, data.ack - session.ack);
+    session.ack = data.ack;
+    if (session.pendingShot && data.ack >= session.pendingShot.id) session.pendingShot = null;
   }
 
   async function syncCoop(session) {
     if (coop !== session) return;
     const startedAt = performance.now();
-    const actions = session.player === 2 ? session.actions.splice(0, 40) : [];
+    let delay;
     try {
       const payload = { room: session.room, token: session.token };
-      if (session.player === 1) payload.snapshot = coopSnapshot();
-      else payload.actions = actions;
+      if (session.player === 1) {
+        Object.assign(payload, {
+          snapshot: coopSnapshot(), seq: ++session.seq, guestGeneration: session.guestGeneration, ack: session.ack
+        });
+      } else {
+        payload.actions = session.actions.slice();
+        if (payload.actions.length) session.sentActionId = payload.actions[payload.actions.length - 1].id;
+      }
       const data = await coopRequest('/angry-dolphins-api/sync', payload);
       if (coop !== session) return;
-      const wasPeer = session.peer;
-      session.peer = data.peer;
-      if (session.player === 1) {
-        if (!session.peer) session.aims = { 1: null, 2: null };
-        for (const action of data.actions) {
-          if (action.epoch !== session.epoch) continue;
-          if (action.type === 'next' && phase === 'coop-won' && session.peer) {
-            startCoopStage((session.stage + 1) % COOP_NAMES.length);
-          } else if (action.shotId === session.shotId) applyCoopAction(2, action);
-        }
-      } else if (data.snapshot) {
-        if (!session.peer || !wasPeer) session.synced = false;
-        applyCoopSnapshot(data.snapshot);
-      }
+      if (typeof data?.peer !== 'boolean') throw new Error('동기화 응답이 올바르지 않습니다.');
+      if (session.player === 1) processHostResponse(session, data);
+      else processGuestResponse(session, data);
       updateCoopStatus();
+      session.failures = 0;
+      delay = Math.max(0, COOP_SYNC_MS - (performance.now() - startedAt));
     } catch (error) {
       if (coop !== session) return;
+      if (error.status >= 400 && error.status < 500 && ![408, 429].includes(error.status)) {
+        exitCoop(error.message);
+        return;
+      }
       session.peer = false;
-      session.playback = null;
-      session.synced = false; session.localAim = null; session.pendingShot = false;
-      session.pointerId = null;
-      if (session.player === 1) session.aims = { 1: null, 2: null };
-      if (session.player === 2) session.actions = [{
-        type: 'cancel', x: 0, y: 0, epoch: session.epoch, shotId: session.shotId
-      }];
-      document.getElementById('coop-status').textContent = `연결 오류: ${error.message} · 연결을 다시 시도합니다.`;
+      session.synced = false;
+      interruptCoopAim(session);
+      session.failures = Math.min(session.failures + 1, 5);
+      delay = Math.min(5000, 500 * 2 ** (session.failures - 1));
+      updateCoopStatus();
+      document.getElementById('coop-status').textContent += `\n연결 오류: ${error.message} · 연결을 다시 시도합니다.`;
     }
-    if (coop === session) setTimeout(() => syncCoop(session), Math.max(0, COOP_SYNC_MS - (performance.now() - startedAt)));
+    session.timer = setTimeout(() => syncCoop(session), delay);
   }
 
   async function enterCoop(path, payload) {
@@ -2947,7 +3211,12 @@
         await coopRequest('/angry-dolphins-api/leave', { room: data.room, token: data.token });
         return;
       }
-      coop = { ...data, peer: false, actions: [], pointerId: null };
+      if (typeof data?.room !== 'string' || data.room.length !== 6 || !/^[A-Z0-9]+$/.test(data.room) ||
+          typeof data.token !== 'string' || data.token.length !== 32 || !/^[A-Za-z0-9_-]+$/.test(data.token) ||
+          !coopPlayer(data.player)) {
+        throw new Error('방 참가 정보를 확인할 수 없습니다.');
+      }
+      coop = createCoopSession(data);
       document.getElementById('coop-lobby').classList.add('hidden');
       titleOverlay.classList.add('hidden');
       document.documentElement.classList.add('coop-mode');
@@ -2958,39 +3227,49 @@
     finally { coopConnecting = false; }
   }
 
-  function exitCoop() {
+  function exitCoop(message = '') {
     const old = coop;
     coop = null;
-    if (old) coopRequest('/angry-dolphins-api/leave', { room: old.room, token: old.token })
-      .catch(error => console.warn('협동 방 나가기 실패:', error.message));
+    if (old) {
+      clearTimeout(old.timer);
+      if (!message) coopRequest('/angry-dolphins-api/leave', { room: old.room, token: old.token })
+        .catch(error => console.warn('협동 방 나가기 실패:', error.message));
+    }
     document.documentElement.classList.remove('coop-mode');
     document.getElementById('coop-bar').classList.add('hidden');
     titleOverlay.classList.remove('hidden');
     loadStage(0, currentLoop, true);
     phase = 'title';
     updateHUD();
+    if (message) {
+      document.getElementById('coop-lobby-status').textContent = `협동 방 종료: ${message}`;
+      document.getElementById('coop-lobby').classList.remove('hidden');
+    }
   }
 
   function coopInput(type, world) {
     if (!coop || !coop.peer || phase !== 'coop' || coop.busy || coop.pendingShot || coop.turn !== coop.player) return;
-    const action = { type, x: world.x, y: world.y, epoch: coop.epoch, shotId: coop.shotId };
+    if (!Number.isFinite(world.x) || !Number.isFinite(world.y)) return;
+    const limit = value => Math.max(-COOP_MAX_COORD, Math.min(COOP_MAX_COORD, value));
+    const action = { type, x: limit(world.x), y: limit(world.y), epoch: coop.epoch, shotId: coop.shotId };
     if (coop.player === 1) applyCoopAction(1, action);
     else {
+      if (!coop.synced) return;
       const anchor = coopAnchor(2);
       if (type === 'down') {
+        if (coop.localAim || coop.actions.length > COOP_MAX_ACTIONS - 2) return;
         if (Math.hypot(world.x - anchor.x, world.y - anchor.y) > Math.max(84, 36 / camZoom)) return;
+        if (!queueCoopAction(coop, { ...action, ...anchor })) return;
         coop.localAim = { ...anchor };
       } else {
         if (!coop.localAim) return;
-        let dx = Math.max(0, world.x - anchor.x), dy = world.y - anchor.y;
+        let dx = Math.max(0, action.x - anchor.x), dy = action.y - anchor.y;
         const distance = Math.hypot(dx, dy);
         if (distance > MAX_PULL) { dx *= MAX_PULL / distance; dy *= MAX_PULL / distance; }
+        const queued = queueCoopAction(coop, action);
         coop.localAim = type === 'cancel' || type === 'up' ? null : { x: anchor.x + dx, y: anchor.y + dy };
-        if (type === 'up' && Math.hypot(dx, dy) >= MIN_PULL) coop.pendingShot = true;
+        if (queued && type === 'up' && Math.hypot(dx, dy) >= MIN_PULL) coop.pendingShot = queued;
       }
-      const last = coop.actions[coop.actions.length - 1];
-      if (type === 'move' && last && last.type === 'move') coop.actions[coop.actions.length - 1] = action;
-      else if (coop.actions.length < 200) coop.actions.push(action);
     }
   }
 
@@ -3317,34 +3596,34 @@
       persistSave();
       pendingNextLoop = currentStage >= TOTAL_STAGES - 1;
       badge.textContent = `루프 ${currentLoop} · ${currentStage + 1}탄 · ${STAGE_META_NAMES[currentStage]}`;
-      badge.className = 'inline-block rounded-full px-3 py-1 text-xs font-extrabold mb-2 bg-emerald-100 text-emerald-700';
+      badge.className = 'result-win';
       title.textContent = pendingNextLoop ? `루프 ${currentLoop} 제패!` : '스테이지 클리어!';
       btnNext.textContent = pendingNextLoop ? '강화 & 루프 ' + (currentLoop + 1) + ' ▸' : '강화 & 다음 탄 ▸';
-      btnNext.className = 'gold-btn flex-[1.5] rounded-2xl py-3 text-sm font-black';
+      btnNext.className = 'gold-btn';
     } else if (won) {
       earnedStars = 0;
       pendingNextLoop = false;
       badge.textContent = `탄도 실험 · ${currentStage + 1}탄 · 기록 미저장`;
-      badge.className = 'inline-block rounded-full px-3 py-1 text-xs font-extrabold mb-2 bg-cyan-100 text-cyan-800';
+      badge.className = 'result-practice';
       title.textContent = '실험 완료!';
       btnNext.textContent = '실험 다시하기';
-      btnNext.className = 'primary-btn flex-[1.5] rounded-2xl py-3 text-sm font-black';
+      btnNext.className = 'primary-btn';
     } else {
       AudioFX.lose();
       pendingNextLoop = false;
       badge.textContent = `루프 ${currentLoop} · ${currentStage + 1}탄 · ${STAGE_META_NAMES[currentStage]}`;
-      badge.className = 'inline-block rounded-full px-3 py-1 text-xs font-extrabold mb-2 bg-rose-100 text-rose-700';
+      badge.className = 'result-loss';
       title.textContent = failureReason || '아쉬워요! 다시 도전!';
       btnNext.textContent = '다시 도전하기';
-      btnNext.className = 'primary-btn flex-[1.5] rounded-2xl py-3 text-sm font-black';
+      btnNext.className = 'primary-btn';
     }
 
     starsBox.innerHTML = '';
     for (let i = 1; i <= 3; i++) {
       const lit = i <= earnedStars;
       const el = document.createElement('div');
-      el.className = lit ? 'transform scale-110' : 'opacity-30';
-      el.innerHTML = `<svg class="w-11 h-11 drop-shadow" viewBox="0 0 24 24" fill="${lit ? '#facc15' : '#94a3b8'}" stroke="${lit ? '#b45309' : '#64748b'}" stroke-width="1.6"><path stroke-linejoin="round" d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>`;
+      el.className = lit ? 'earned-star' : 'unearned-star';
+      el.innerHTML = `<svg viewBox="0 0 24 24" fill="${lit ? '#facc15' : '#94a3b8'}" stroke="${lit ? '#b45309' : '#64748b'}" stroke-width="1.6"><path stroke-linejoin="round" d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>`;
       starsBox.appendChild(el);
     }
     resScore.textContent = score.toLocaleString('ko-KR');
@@ -3400,13 +3679,13 @@
     choices.forEach(u => {
       const lvl = upLvl(u.id);
       const card = document.createElement('button');
-      card.className = 'upgrade-card rounded-3xl p-4 sm:p-5 text-center flex flex-col items-center gap-1.5';
+      card.className = 'upgrade-card';
       card.innerHTML = `
-        <div class="text-4xl mb-1">${u.icon}</div>
-        <div class="text-xs font-black px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800">Lv.${lvl} → Lv.${lvl + 1}</div>
-        <div class="text-base sm:text-lg font-black text-sky-950">${u.name}</div>
-        <div class="text-xs font-bold text-sky-700 leading-snug">${u.desc}</div>
-        <div class="text-[11px] font-black text-emerald-700 leading-snug">${upgradePreview(u, lvl)}</div>
+        <div class="upgrade-icon">${u.icon}</div>
+        <div class="upgrade-level">Lv.${lvl} → Lv.${lvl + 1}</div>
+        <div class="upgrade-name">${u.name}</div>
+        <div>${u.desc}</div>
+        <div class="upgrade-preview">${upgradePreview(u, lvl)}</div>
       `;
       card.addEventListener('click', () => {
         AudioFX.upgrade();
@@ -3432,16 +3711,16 @@
     upgradesViewList.innerHTML = '';
     const owned = UPGRADE_POOL.filter(u => upLvl(u.id) > 0);
     if (!owned.length) {
-      upgradesViewList.innerHTML = '<div class="text-sm font-bold text-sky-700 text-center py-4">아직 적용된 강화가 없습니다.</div>';
+      upgradesViewList.innerHTML = '<p>아직 적용된 강화가 없습니다.</p>';
     } else {
       owned.forEach(u => {
         const row = document.createElement('div');
-        row.className = 'flex items-center gap-3 bg-white/85 rounded-2xl p-3 border border-sky-100';
+        row.className = 'upgrade-row';
         row.innerHTML = `
-          <div class="text-2xl">${u.icon}</div>
-          <div class="flex-1 min-w-0">
-            <div class="text-sm font-black text-sky-950">${u.name} <span class="text-amber-600">Lv.${upLvl(u.id)}</span></div>
-            <div class="text-xs font-bold text-sky-700">${u.desc}</div>
+          <div class="upgrade-icon">${u.icon}</div>
+          <div>
+            <strong>${u.name}</strong> <span class="upgrade-level">Lv.${upLvl(u.id)}</span>
+            <p>${u.desc}</p>
           </div>
         `;
         upgradesViewList.appendChild(row);
@@ -3458,18 +3737,16 @@
       const st = saveData.loopStars[recordKey] || 0;
       const sc = saveData.loopScores[recordKey] || 0;
       const card = document.createElement('button');
-      card.className = `rounded-2xl p-2.5 border-2 text-center transition-transform hover:-translate-y-0.5 cursor-pointer ${
-        i === currentStage ? 'bg-sky-100 border-sky-400 shadow-md' : 'bg-white/85 border-sky-100 hover:border-sky-300'
-      }`;
+      if (i === currentStage) card.className = 'stage-current';
       let starsHtml = '';
       for (let s = 1; s <= 3; s++) {
-        starsHtml += `<svg class="w-3.5 h-3.5 inline" viewBox="0 0 24 24" fill="${s <= st ? '#facc15' : '#e2e8f0'}" stroke="${s <= st ? '#b45309' : '#94a3b8'}" stroke-width="1.8"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>`;
+        starsHtml += `<svg viewBox="0 0 24 24" fill="${s <= st ? '#facc15' : '#e2e8f0'}" stroke="${s <= st ? '#b45309' : '#94a3b8'}" stroke-width="1.8"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>`;
       }
       card.innerHTML = `
-        <div class="text-base font-black text-sky-900">${i + 1}</div>
-        <div class="text-[10px] font-bold text-sky-700 truncate mb-1">${STAGE_META_NAMES[i]}</div>
-        <div class="flex justify-center gap-0.5 mb-0.5">${starsHtml}</div>
-        <div class="text-[10px] font-bold text-slate-500 tabular-nums">루프 ${currentLoop} · ${sc > 0 ? sc.toLocaleString('ko-KR') : '기록 없음'}</div>
+        <div>${i + 1}</div>
+        <div class="stage-name">${STAGE_META_NAMES[i]}</div>
+        <div>${starsHtml}</div>
+        <div class="stage-record tabular-nums">루프 ${currentLoop} · ${sc > 0 ? sc.toLocaleString('ko-KR') : '기록 없음'}</div>
       `;
       card.addEventListener('click', () => {
         AudioFX.unlock();
@@ -4653,7 +4930,7 @@
     const sp = getSlingPos();
     if (coop) {
       drawCoopSling(1, coop.aims[1]);
-      drawCoopSling(2, coop.player === 2 && coop.localAim ? coop.localAim : coop.aims[2]);
+      drawCoopSling(2, coop.player === 2 ? coop.localAim : coop.aims[2]);
     } else if (!editorMode) {
       drawSlingshotBack();
       drawSlingBand(loadedDolphin ? loadedDolphin.x : sp.x, loadedDolphin ? loadedDolphin.y : sp.y, true);
@@ -4982,12 +5259,12 @@
     }
     enterCoop('/angry-dolphins-api/join', { room });
   });
-  document.getElementById('btn-coop-exit').addEventListener('click', exitCoop);
+  document.getElementById('btn-coop-exit').addEventListener('click', () => exitCoop());
   document.getElementById('btn-coop-next').addEventListener('click', () => {
     if (coop && coop.peer && phase === 'coop-won') {
       if (coop.player === 1) startCoopStage((coop.stage + 1) % COOP_NAMES.length);
-      else if (!coop.actions.some(action => action.type === 'next')) {
-        coop.actions.push({ type: 'next', x: 0, y: 0, epoch: coop.epoch, shotId: coop.shotId });
+      else if (!coop.actions.some(action => action.type === 'next' && action.epoch === coop.epoch)) {
+        queueCoopAction(coop, { type: 'next', x: 0, y: 0, epoch: coop.epoch, shotId: coop.shotId });
       }
     }
   });
